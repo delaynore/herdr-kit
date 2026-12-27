@@ -6,6 +6,12 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-27
+
+### Added
+
+- Choose which agents to show in the limits panel. It now includes Antigravity alongside Claude and Codex.
+
 ## [0.22.0] - 2026-12-27
 
 ### Added
@@ -263,7 +269,8 @@ The first release. Tested with Herdr 0.1.21 on macOS (Apple Silicon) and Linux.
 
 The texts of the window are in Russian.
 
-[Unreleased]: https://github.com/delaynore/herdr-kit/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/delaynore/herdr-kit/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/delaynore/herdr-kit/compare/0121d81...v0.23.0
 [0.22.0]: https://github.com/delaynore/herdr-kit/compare/5c824a7...v0.22.0
 [0.21.2]: https://github.com/KirillSachkov/herdr-kit/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/KirillSachkov/herdr-kit/compare/v0.21.0...v0.21.1

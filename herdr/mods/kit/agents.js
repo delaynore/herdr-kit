@@ -8,6 +8,8 @@ const FIRST = { claude: { name: "Claude", installed: true, n: 0 }, codex: { name
 /** { id: { name, installed, n, models?, now?, modes?, run?, again?, login?, install?, site?, acp? } } */
 export const catalog = () => known().topics.get("catalog") ?? FIRST;
 export const agentOf = id => ({ ...FIRST[id], ...catalog()[id] });
+export const limitAgents = data => ["claude", "codex", ...(data?.antigravity || agentOf("antigravity").installed ? ["antigravity"] : [])];
+export const tokenHistory = id => id === "claude" || id === "codex";
 export const nameOf = id => agentOf(id).name ?? id ?? "";
 const listed = on => Object.entries({ ...FIRST, ...catalog() }).map(([id, a]) => ({ id, ...FIRST[id], ...a })).filter(a => a.name && Boolean(a.installed) === on).sort((a, b) => a.n - b.n);
 /** The ones a person can choose, in the order of the engine. */

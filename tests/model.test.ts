@@ -1,5 +1,16 @@
 import { expect, test } from "bun:test";
-import { feedMenu, transfers, captionMode, ago, heir, step, badges, busy, buildProjects, checkouts, buildThreads, limitsOf, nextReset, weekOf, matches, folderRows, guestsOf, near, sessionOf, unfolded, neat, only, whereOf, base, sections, turned, usedOf, hueOf, lively, LOOK, LOOKS, lookId, loudest, nextUp, saying, tally, UNREAD } from "../herdr/mods/kit/model.js";
+import { feedMenu, transfers, captionMode, ago, heir, step, badges, busy, buildProjects, checkouts, buildThreads, limitsOf, visibleLimits, toggleHidden, nextReset, weekOf, matches, folderRows, guestsOf, near, sessionOf, unfolded, neat, only, whereOf, base, sections, turned, usedOf, hueOf, lively, LOOK, LOOKS, lookId, loudest, nextUp, saying, tally, UNREAD } from "../herdr/mods/kit/model.js";
+test("limit visibility survives missing agents and controls reset timers", () => {
+  const agents = ["claude", "codex", "antigravity"];
+  const hidden = toggleHidden(["claude"], "codex");
+  expect(visibleLimits(agents, hidden)).toEqual(["antigravity"]);
+  expect(visibleLimits(agents.slice(0, 2), hidden)).toEqual([]);
+  expect(visibleLimits(agents, toggleHidden(hidden, "claude"))).toEqual(["claude", "antigravity"]);
+  const data = { at: 1000, antigravity: { windows: [{ plan: true, percent: 100, resets: "2027-01-03T18:50:50Z" }] } };
+  expect(nextReset(data)).toBe(Date.parse("2027-01-03T18:50:50Z") + 1000);
+  expect(nextReset(data, [])).toBeNull();
+});
+
 const id = (n: number) => `0000000${n}-0000-4000-8000-000000000000`;
 const now = new Date(2026, 11, 23, 15, 0).getTime(), min = 60_000;
 const claude = { key: "claude", name: "Claude Code", agent: true }, zsh = { key: "shell", name: "zsh", shell: true };

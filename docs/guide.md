@@ -4,6 +4,12 @@ English · [Русский](guide.ru.md)
 
 How to use herdr-kit once it is [installed](../README.md#install). The keys named here are those of a Mac; Linux and Windows have [their own](#keys).
 
+## Limits
+
+Click the percentages below the thread list. Check the agents you want to see. Herdr remembers your choices. If you clear every checkbox, click **Limits** to reopen the list.
+
+Antigravity requires a CLI that supports `agy usage --json`. The footer shows the lowest remaining percentage across model groups. Click it to see each group's limits and reset times. Weekly token charts are available for Claude and Codex.
+
 ## The first thread
 
 1. ⌘N, or the pencil above the list.

@@ -6,7 +6,7 @@ import { Chats } from "./chats.js";
 import { BIN, Engine } from "./engine.js";
 import { Folders } from "./folders.js";
 import { T, Tn, day, grouped } from "./lang.js";
-import { captionMode, ago, base, busy, transfers, closable, lastClosed, limitsOf, nextReset, resetTime, weekOf, lookId, LOOKS, nextUp, step, only } from "./model.js";
+import { captionMode, ago, base, busy, transfers, closable, lastClosed, limitsOf, visibleLimits, nextReset, resetTime, weekOf, lookId, LOOKS, nextUp, step, only } from "./model.js";
 import { toggle as measure } from "./perf.js";
 import { measured, zoom } from "./size.js";
 import { all as sides, end as endSide, seen, typing } from "./side.js";
@@ -14,7 +14,7 @@ import { left } from "./slots.js";
 import { folderOf } from "./where.js";
 import * as store from "./store.js";
 import { flags, unlinked, wrong } from "./talk.js";
-import { nameOf, resumeOf, startOf } from "./agents.js";
+import { limitAgents, tokenHistory, nameOf, resumeOf, startOf } from "./agents.js";
 import { icon, iconButton, programIcon, spinner } from "./ui.js";
 
 /** The thread on screen and the two panels beside it, in place of a tab strip. */
@@ -314,7 +314,7 @@ export class Bar {
   }
 }
 
-const SAMPLE = { claude: { windows: [{ name: "5h", plan: true, percent: 42, resets: 1 }, { name: "Week", plan: true, percent: 91, resets: null }] }, codex: { windows: [], error: "no" } };
+const SAMPLE = { antigravity: { windows: [{ name: "Week", plan: true, percent: 12 }] }, claude: { windows: [{ name: "5h", plan: true, percent: 42, resets: 1 }, { name: "Week", plan: true, percent: 91, resets: null }] }, codex: { windows: [], error: "no" } };
 function until(resets, now) {
   const at = resetTime(resets);
   if (!at || at <= now) return "";
@@ -331,14 +331,15 @@ export class Foot {
     this.data = checking() ? SAMPLE : null;
     this.engine = new Engine(cx, ["usage"], (_topic, d) => { this.data = d; });
   }
+  shown() { return visibleLimits(limitAgents(this.data), store.hiddenLimits()); }
   schedule(cx) {
-    const at = store.autoLimits() && nextReset(this.data);
+    const at = store.autoLimits() && nextReset(this.data, this.shown());
     if (!at) { this.alarm = null; return; }
     if (at === this.alarm) return;
     this.alarm = at;
     cx.spawn(async cx => {
       await cx.sleep(Math.max(1, at - Date.now()));
-      if (store.autoLimits() && nextReset(this.data) === at) this.refresh(cx);
+      if (store.autoLimits() && nextReset(this.data, this.shown()) === at) this.refresh(cx);
     });
   }
   refresh(cx) {
@@ -354,23 +355,25 @@ export class Foot {
   render(t, cx) {
     this.schedule(cx);
     const now = Date.now();
+    const ids = this.shown(), narrow = this.narrow, compact = narrow && ids.length > 2;
     const item = id => {
       const l = limitsOf(this.data?.[id]);
       const about = [nameOf(id), ...l.all.map(w => T`${w.name}: ${Math.max(0, Math.round(100 - w.percent))}% left${until(w.resets, now) && T`, resets ${until(w.resets, now)}`}`)];
       if (l.error) about.push(T`Not updated: ${l.error}`);
       if (this.data?.[id]?.at) about.push(T`Updated: ${ago(this.data[id].at, now)}`);
       const color = l.left === null || l.error ? t.dim : l.left <= 10 ? t.blocked : l.left <= 25 ? t.working : t.muted;
-      return h_flex().id(`limit-${id}`).gap(5).items_center().tooltip(about.join("\n"))
+      return h_flex().id(`limit-${id}`).gap(compact ? 2 : 5).items_center().tooltip(about.join("\n"))
         .child(programIcon(t, { agent: id }, 13)).child(div().text_color(color).child(l.left === null ? "–" : `${l.left}%`));
     };
-    const narrow = this.narrow;
+    const threshold = 268 + 58 * (ids.length - 2);
     return measured(h_flex().id("kit-foot").size_full().px(narrow ? 4 : 8).items_center(),
-      ({ w }, cx) => { if (this.narrow !== (w < 268)) { this.narrow = w < 268; cx.notify(); } })
+      ({ w }, cx) => { if (this.narrow !== (w < threshold)) { this.narrow = w < threshold; cx.notify(); } })
       .border_t(1).border_color(t.border).text_size(12).text_color(t.dim)
-      .child(h_flex().id("kit-limits").h(26).px(narrow ? 2 : 8).gap(narrow ? 6 : 11).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
+      .child(h_flex().id("kit-limits").h(26).px(narrow ? 2 : 8).gap(compact ? 4 : narrow ? 6 : 11).text_size(compact ? 10 : 12).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => { store.openLimits(); this.refresh(cx); })
-        .when(!narrow, el => el.child(T("Left"))).child(item("claude")).child(item("codex"))
-        .when(Boolean(this.busy), el => el.child(spinner(12))))
+        .when(!ids.length, el => el.child(T("Limits")))
+        .when(!narrow && ids.length > 0, el => el.child(T("Left"))).children(ids.map(item))
+        .when(Boolean(this.busy) && !compact, el => el.child(spinner(12))))
       .child(div().flex_1())
       .child(iconButton(t, "kit-mobile", "phone", T("Mobile access"), store.openMobile, 16))
       .child(updateButton(t))
@@ -381,6 +384,7 @@ export class Foot {
 export class Limits {
   constructor(cx) {
     this.days = weekOf(Date.now());
+    this.data = checking() ? SAMPLE : null;
     this.engine = new Engine(cx, ["usage"], (_, data) => { this.data = data; });
   }
   render(t, cx) {
@@ -407,7 +411,7 @@ export class Limits {
           return row().child(stretch().child(w.name)).child(div().w(50).text_color(t.foreground).child(`${Math.max(0, Math.round(100 - w.percent))}%`)).child(div().w(112).text_right().child(when));
         }))
         .when(Boolean(error), el => el.child(row().id("problem-" + id).tooltip(error).text_color(t.blocked).child(T("Limits unavailable"))))
-        .child(row().mt(3).child(stretch().child(T("Tokens · 7 days"))).child(counts ? grouped(counts.reduce((a, b) => a + b, 0)) : this.failed ? T("Unavailable##tokens") : "…"))
+        .when(tokenHistory(id), el => el.child(row().mt(3).child(stretch().child(T("Tokens · 7 days"))).child(counts ? grouped(counts.reduce((a, b) => a + b, 0)) : this.failed ? T("Unavailable##tokens") : "…")))
         .when(Boolean(counts), el => el.child(h_flex().w_full().justify_center().children(counts.map((n, i) => {
           const d = this.days[i], label = T`${day(d)} · Tokens: ${grouped(n)}`;
           return v_flex().id(`tokens-${id}-${i}`).w(17).gap(3).items_center().tooltip(label).accessibility_label(label)
@@ -415,9 +419,19 @@ export class Limits {
             .child(div().text_size(10).child(String(d.getDate())));
         }))));
     };
-    const auto = store.autoLimits();
+    const auto = store.autoLimits(), agents = limitAgents(this.data);
+    const shown = visibleLimits(agents, store.hiddenLimits());
+    const choice = id => {
+      const on = shown.includes(id);
+      return h_flex().id("show-limit-" + id).items_center().gap(4).px(5).h(24).rounded(5)
+        .cursor_pointer().hover(s => s.bg(t.hover)).text_color(on ? t.foreground : t.dim)
+        .on_click((_e, cx) => { store.toggleLimitAgent(id); cx.notify(); })
+        .child(div().size(14).rounded(4).border_1().border_color(t.border).when(on, el => el.child(icon("check", 12))))
+        .child(nameOf(id));
+    };
     return v_flex().w_full().p(12).gap(10).rounded(8).bg(t.popover).text_color(t.muted).text_size(12)
-      .child(plan("claude")).child(div().h(1).bg(t.border)).child(plan("codex"))
+      .child(row().justify_between().children(agents.map(choice)))
+      .children(shown.flatMap(id => [div().h(1).flex_none().bg(t.border), plan(id)]))
       .child(row().id("kit-auto-limits").mt(3).rounded(5).cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => { store.toggleLimits(); cx.notify(); })
         .child(div().size(16).rounded(4).border_1().border_color(t.border).when(auto, el => el.child(icon("check", 14).text_color(t.foreground))))

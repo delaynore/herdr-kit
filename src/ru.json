@@ -1,4 +1,5 @@
 {
+  "Couldn't read limits from {0}": "Не удалось получить лимиты из {0}",
   "Enter a file name without a path": "Введите имя файла без пути",
   "Couldn't get the video frame": "Не удалось получить кадр видео",
   "Couldn't copy the file": "Не удалось скопировать файл",

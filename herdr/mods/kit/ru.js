@@ -699,6 +699,7 @@ export default {
   "Unavailable##tokens": "Нет данных",
   "{0} · Tokens: {1}": "{0} · Токенов: {1}",
   "At 0%, refresh when the limit resets": "При 0% обновить остаток после сброса",
+  "Limits": "Лимиты",
   "Left": "Осталось",
   "Settings": "Настройки",
   "{0}s": "{0} с",

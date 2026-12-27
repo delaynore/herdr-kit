@@ -8,7 +8,7 @@ export { on } from "./openers.js";
 export { revealed };
 import { ready } from "./agents.js";
 import { lang, T } from "./lang.js";
-import { buildProjects, buildThreads, guestsOf, heir, LOOK, turned, UNREAD, usedOf } from "./model.js";
+import { toggleHidden, buildProjects, buildThreads, guestsOf, heir, LOOK, turned, UNREAD, usedOf } from "./model.js";
 import { format } from "./code.js";
 import { mail, talk } from "./mail.js";
 import { leads, wrong } from "./talk.js";
@@ -445,5 +445,7 @@ export function sendHere(cx, list, home, pane) {
 export const copyNotes = (cx, list, home) => cx.write_to_clipboard(format(list, home));
 
 export const openLimits = () => open({ kind: "popup", width: 312, props: { view: "limits" } });
+export const hiddenLimits = () => shared("kit.hiddenLimits") ?? [];
+export const toggleLimitAgent = id => setShared("kit.hiddenLimits", toggleHidden(hiddenLimits(), id));
 export const autoLimits = () => !!shared("kit.autoLimits");
 export const toggleLimits = () => setShared("kit.autoLimits", !autoLimits());

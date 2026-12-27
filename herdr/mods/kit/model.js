@@ -370,6 +370,9 @@ export function heir(order, r) {
 }
 
 /** What is left in the window that runs out first; the rest is for the tooltip. */
+export const visibleLimits = (agents, hidden) => agents.filter(id => !hidden.includes(id));
+export const toggleHidden = (hidden, id) => hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id];
+
 export function limitsOf(data) {
   const all = data?.windows ?? [];
   // A model's own weekly limit stops that model only: it doesn't speak for the plan.
@@ -431,8 +434,8 @@ export function weekOf(now) {
 export const resetTime = value => typeof value === "string" ? Date.parse(value) : value;
 
 // A manual read is throttled for 15 seconds. Only schedule resets not yet checked.
-export function nextReset(data) {
-  const times = [data?.claude, data?.codex].flatMap(plan =>
+export function nextReset(data, ids = Object.keys(data ?? {})) {
+  const times = ids.map(id => data?.[id]).flatMap(plan =>
     limitsOf(plan).all.filter(w => w.plan && w.percent >= 100).map(w => resetTime(w.resets)).filter(at => at > (data.at || plan.at || 0)));
   return times.length ? Math.max(Math.min(...times) + 1000, (data.at || 0) + 15000) : null;
 }

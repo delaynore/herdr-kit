@@ -48,6 +48,8 @@ const BARE: Row = Row { id: "", name: "", bin: "", args: &["acp"], env: &[], uns
 /// It asks about everything and has no modes: the rest is answered here.
 const PLAIN: &[Way] = &[way("ask", ""), way("edits", ""), way("full", "")];
 
+pub const ANTIGRAVITY: &str = "antigravity";
+
 pub const ROWS: &[Row] = &[
     Row { id: "opencode", name: "OpenCode", bin: "opencode", env: &[("OPENCODE_CLIENT", "acp"), ("OPENCODE_ENABLE_QUESTION_TOOL", "false")], dirs: &["~/.opencode/bin"], from: "1.18.31",
         modes: &[ruled("ask", "build"), ruled("edits", "build"), way("plan", "plan"), way("full", "build")],
@@ -66,7 +68,7 @@ pub const ROWS: &[Row] = &[
     Row { id: "gemini", name: "Gemini", bin: "gemini", args: &["--acp"], env: &[("NO_BROWSER", "true"), ("GEMINI_CLI_TRUST_WORKSPACE", "true")], from: "0.68.0",
         modes: &[way("ask", "default"), way("edits", "autoEdit"), way("plan", "plan"), way("full", "yolo")],
         compact: "/compress", install: "npm install -g @google/gemini-cli", site: "https://github.com/google-gemini/gemini-cli", ..BARE },
-    Row { id: "antigravity", name: "Antigravity", bin: "agy", dirs: if cfg!(windows) { &["~/AppData/Local/agy/bin"] } else { &["~/.local/bin"] },
+    Row { id: ANTIGRAVITY, name: "Antigravity", bin: "agy", dirs: if cfg!(windows) { &["~/AppData/Local/agy/bin"] } else { &["~/.local/bin"] },
         modes: &[way("ask", "default"), way("edits", "accept-edits"), way("plan", "plan"), way("full", "auto")],
         login: &["login"], again: &["--conversation", "{}"], install: if cfg!(windows) { "Invoke-RestMethod https://antigravity.google/cli/install.ps1 | Invoke-Expression" } else { "curl -fsSL https://antigravity.google/cli/install.sh | bash" }, site: "https://antigravity.google", ..BARE },
     Row { id: "copilot", name: "Copilot", bin: "copilot", args: &["--acp"], unset: &["COPILOT_ALLOW_ALL", "COPILOT_ASSISTED_APPROVAL"], from: "1.0.88",
