@@ -164,7 +164,7 @@ The agent chooses its context window. Codex reports `modelContextWindow` and ACP
 
 ## Other agents
 
-OpenCode, Kimi, DeepSeek Harness, Qwen Code, Gemini, Copilot, Cursor, Grok, Goose, Kilo, Oh My Pi, Droid, Auggie and Cline work over ACP: a process per chat, the person's sign-in and settings, lines of JSON.
+OpenCode, Kimi, DeepSeek Harness, Qwen Code, Gemini, Antigravity, Copilot, Cursor, Grok, Goose, Kilo, Oh My Pi, Droid, Auggie and Cline work over ACP: a process per chat, the person's sign-in and settings, lines of JSON.
 
 | File in `src/acp/` | What is in it |
 | --- | --- |

@@ -6,6 +6,10 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 
 ## [Unreleased]
 
+### Added
+
+- You can select Antigravity CLI in chat. Install `agy` and sign in with `agy login`.
+
 ## [0.21.2] - 2026-12-27
 
 ### Fixed

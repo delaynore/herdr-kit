@@ -66,6 +66,9 @@ pub const ROWS: &[Row] = &[
     Row { id: "gemini", name: "Gemini", bin: "gemini", args: &["--acp"], env: &[("NO_BROWSER", "true"), ("GEMINI_CLI_TRUST_WORKSPACE", "true")], from: "0.68.0",
         modes: &[way("ask", "default"), way("edits", "autoEdit"), way("plan", "plan"), way("full", "yolo")],
         compact: "/compress", install: "npm install -g @google/gemini-cli", site: "https://github.com/google-gemini/gemini-cli", ..BARE },
+    Row { id: "antigravity", name: "Antigravity", bin: "agy", dirs: if cfg!(windows) { &["~/AppData/Local/agy/bin"] } else { &["~/.local/bin"] },
+        modes: &[way("ask", "default"), way("edits", "accept-edits"), way("plan", "plan"), way("full", "auto")],
+        login: &["login"], again: &["--conversation", "{}"], install: if cfg!(windows) { "Invoke-RestMethod https://antigravity.google/cli/install.ps1 | Invoke-Expression" } else { "curl -fsSL https://antigravity.google/cli/install.sh | bash" }, site: "https://antigravity.google", ..BARE },
     Row { id: "copilot", name: "Copilot", bin: "copilot", args: &["--acp"], unset: &["COPILOT_ALLOW_ALL", "COPILOT_ASSISTED_APPROVAL"], from: "1.0.88",
         modes: &[with("ask", AGENT, "allow_all", "off"), with("edits", AGENT, "allow_all", "off"), with("plan", PLAN, "allow_all", "off"), with("full", AGENT, "allow_all", "on")],
         login: &["login"], again: &["--resume={}"], install: "curl -fsSL https://gh.io/copilot-install | bash", site: "https://github.com/features/copilot/cli", ..BARE },
@@ -173,6 +176,7 @@ mod tests {
         let no = |_: &str| None;
         let is = |id: &str, mode: Option<&str>| row(id).unwrap().ours(mode, no);
         assert_eq!([is("kimi", Some("default")), is("qwen", Some("auto-edit")), is("goose", Some("auto")), is("qwen", Some("auto"))], [Some("ask"), Some("edits"), Some("full"), None]);
+        assert_eq!(["default", "accept-edits", "plan", "auto"].map(|m| is("antigravity", Some(m))), [Some("ask"), Some("edits"), Some("plan"), Some("full")]);
         // By itself it allows what its settings say: nobody here knows what.
         assert_eq!([is("opencode", Some("build")), is("dsh", None), is("grok", None)], [None, Some("edits"), None]);
         assert_eq!(row("copilot").unwrap().ours(Some(AGENT), |k| (k == "allow_all").then(|| "on".into())), Some("full"));

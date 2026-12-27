@@ -164,7 +164,7 @@ Claude Code работает через `claude -p` со stream-json, Codex – 
 
 ## Другие агенты
 
-OpenCode, Kimi, DeepSeek Harness, Qwen Code, Gemini, Copilot, Cursor, Grok, Goose, Kilo, Oh My Pi, Droid, Auggie и Cline работают по ACP: процесс на чат, вход и настройки человека, строки JSON.
+OpenCode, Kimi, DeepSeek Harness, Qwen Code, Gemini, Antigravity, Copilot, Cursor, Grok, Goose, Kilo, Oh My Pi, Droid, Auggie и Cline работают по ACP: процесс на чат, вход и настройки человека, строки JSON.
 
 | Файл в `src/acp/` | Что в нём |
 | --- | --- |

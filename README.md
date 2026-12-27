@@ -85,6 +85,7 @@ Every agent is a program of its own that you install and log in to; the chat sho
 | --- | --- |
 | Claude Code, Codex | in daily use |
 | OpenCode 1.19 and 2.6, Kimi, DeepSeek Harness, Qwen Code, Gemini, Copilot, Grok, Goose, Kilo, Oh My Pi | whole conversations on a stand-in model |
+| Antigravity CLI 1.6.4 | ACP session creation, model and access mode lists |
 | Cline, Auggie, Droid | only that they start and answer |
 | Cursor | not yet |
 

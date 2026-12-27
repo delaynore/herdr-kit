@@ -85,6 +85,7 @@ herdr-app do layout.switch --name kit    # обратно: --name main
 | --- | --- |
 | Claude Code, Codex | в работе каждый день |
 | OpenCode 1.19 и 2.6, Kimi, DeepSeek Harness, Qwen Code, Gemini, Copilot, Grok, Goose, Kilo, Oh My Pi | целые разговоры на подставной модели |
+| Antigravity CLI 1.6.4 | создание сессии ACP, список моделей и режимов доступа |
 | Cline, Auggie, Droid | только запуск и первый ответ программы |
 | Cursor | ещё нет |
 
