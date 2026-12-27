@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-27
+
 ### Добавлено
 
 - В чате можно выбрать Antigravity CLI. Установите `agy` и войдите через `agy login`.
@@ -261,7 +263,8 @@
 
 Тексты окна – на русском.
 
-[Unreleased]: https://github.com/KirillSachkov/herdr-kit/compare/v0.21.2...HEAD
+[Unreleased]: https://github.com/delaynore/herdr-kit/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/delaynore/herdr-kit/compare/5c824a7...v0.22.0
 [0.21.2]: https://github.com/KirillSachkov/herdr-kit/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/KirillSachkov/herdr-kit/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/KirillSachkov/herdr-kit/compare/v0.20.0...v0.21.0
