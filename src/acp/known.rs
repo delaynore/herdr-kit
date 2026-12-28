@@ -117,7 +117,7 @@ impl Row {
             _ => json!({"id": w.id}),
         };
         let run = |l: &[&str]| -> Value { std::iter::once(self.bin).chain(l.iter().copied()).collect::<Vec<_>>().into() };
-        json!({"name": self.name, "installed": self.program().is_some(), "modes": self.modes.iter().map(word).collect::<Vec<_>>(), "login": run(self.login), "run": run(&[]), "again": if self.again.is_empty() { Value::Null } else { run(self.again) }, "install": self.install, "site": self.site, "acp": true, "compact": !self.compact.is_empty()})
+        json!({"name": self.name, "installed": self.program().is_some(), "modes": self.modes.iter().map(word).collect::<Vec<_>>(), "login": run(self.login), "run": run(&[]), "again": if self.again.is_empty() { Value::Null } else { run(self.again) }, "install": self.install, "manual": cfg!(windows) && self.install.starts_with("curl "), "site": self.site, "acp": true, "compact": !self.compact.is_empty()})
     }
 }
 /// A program where its installer puts it in the home folder, on the PATH, or in an app. The first place wins: installers put it before all others for the person's shell, and an older copy may be on the PATH this was started with.
@@ -146,7 +146,7 @@ pub fn program(bin: &str, dirs: &[&str]) -> Option<PathBuf> {
     own.iter().map(|d| crate::home().join(&d[2..])).chain(std::env::split_paths(&path)).chain(apps.iter().map(PathBuf::from)).map(|d| d.join(bin)).find(|p| runs(p))
 }
 #[cfg(unix)]
-fn runs(p: &Path) -> bool {
+pub(crate) fn runs(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }

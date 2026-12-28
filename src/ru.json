@@ -1,4 +1,9 @@
 {
+  "Install this agent manually on Windows": "В Windows установите этого агента вручную",
+  "Missing agent": "Не указан агент",
+  "Unknown agent": "Неизвестный агент",
+  "Missing confirmation": "Нет подтверждения удаления",
+  "Missing installer": "Нет команды установки",
   "This installation has changed": "Эта установка изменилась",
   "An installation is already in progress": "Установка уже идёт",
   "This agent is already installed": "Этот агент уже установлен",

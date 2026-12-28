@@ -108,7 +108,7 @@ They all get the same chat: models and effort, access rights, permission cards w
 - The desktop app needs no Kit account or remote server and sends no telemetry. Agents use your own programs and settings. The engine listens on `127.0.0.1` only and asks for a token. With QR pairing the desktop and phone encrypt chat data. Use a VPS you trust because it supplies the web app.
 - A new chat takes its rights from the settings of the agent. Look at the rights under the field before you send: with full access an agent runs commands without asking.
 
-To remove it: `~/.local/bin/herdr-kitd remove`. The list of threads stays for another time, `remove --all` forgets it too. Your sessions stay with the agents.
+To remove it: `~/.local/bin/herdr-kitd remove`. The list of threads stays for another time, `remove --all` forgets it too. Your sessions stay with the agents. Private agent copies stay installed even with `--all`.
 
 ## Good to know
 

@@ -39,7 +39,7 @@ try {
   await Bun.write(`${dir}/bin/npm`, '#!/bin/sh\nmkdir -p "$NPM_CONFIG_PREFIX/bin"\ntouch "$NPM_CONFIG_PREFIX/bin/qwen"\nchmod +x "$NPM_CONFIG_PREFIX/bin/qwen"\n');
   await chmod(`${dir}/bin/npm`, 0o755);
   ok(kitd("agent-install", "qwen").success, "install into a private prefix");
-  const prefix = `${env.HERDR_KIT_STATE}/installed-agents`;
+  const prefix = `${home}/.local/share/herdr-kit/agents`;
   const token = await Bun.file(`${prefix}/qwen`).text();
   ok(!kitd("agent-install", "qwen").success, "a second installation cannot replace the first");
   ok(!kitd("agent-remove", "codex", token).success && await exists(`${dir}/bin/codex`), "leave an external agent alone");

@@ -4,6 +4,7 @@ import { h_flex, v_flex, InputState } from "gpui-base";
 import { checking, home, exec, shared, setShared } from "herdr";
 import { absent, agentOf, here, inShell, loginOf, shellWords } from "./agents.js";
 import { BIN } from "./engine.js";
+import { toggleHidden } from "./model.js";
 import { shortcuts } from "./shortcuts.js";
 import { action } from "./comments.js";
 import { keep, known as kept } from "./known.js";
@@ -100,7 +101,7 @@ export class Picker {
           .child(programIcon(t, { agent: a.id }, 14)).child(div().truncate().child(a.name)).children(agent === a.id ? [icon("check", 13)] : []))
         .children(a.receipt ? [iconButton(t, `kit-remove-${a.id}`, "x", T("Uninstall"), (_e, cx) => { this.confirm = a; this.error = null; cx.notify(); })] : [])
         .child(iconButton(t, `kit-pin-${a.id}`, show ? "pin" : "pin-off", show ? T("Hide from shortcuts") : T("Show in shortcuts"), (_e, cx) => {
-          setShared(HIDDEN, show ? [...hidden, a.id] : hidden.filter(id => id !== a.id));
+          setShared(HIDDEN, toggleHidden(hidden, a.id));
           cx.notify();
         }).text_color(show ? t.accent : t.dim));
     };
@@ -108,7 +109,9 @@ export class Picker {
       ...(this.error ? [note(this.error)] : []),
       ...(team.length ? [h_flex().id("kit-agent-back").h(30).px(7).gap(7).flex_none().items_center().rounded(8).cursor_pointer().text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.more = false; cx.notify(); }).child(icon("chevron-left", 13)).child(T("All agents")), line(t), ...team.map(row)] : []),
       ...(absent().length ? [line(t), note(team.length ? T("Install in a terminal") : T("There are no agents yet. Choose one to install: a terminal will open"))] : []),
-      ...absent().map(a => this.menus.item(t, `kit-install-${a.id}`, false, a.name, null, () => store.start(null, inShell(shellWords([BIN, "agent-install", a.id])), home()), programIcon(t, { agent: a.id }, 14)).tooltip(a.install ?? a.name)),
+      ...absent().map(a => a.manual
+        ? v_flex().flex_none().px(9).py(5).text_color(t.dim).child(a.name).child(div().text_size(12).child(T("Manual install on Windows"))).tooltip(a.site)
+        : this.menus.item(t, `kit-install-${a.id}`, false, a.name, null, () => store.start(null, inShell(shellWords([BIN, "agent-install", a.id])), home()), programIcon(t, { agent: a.id }, 14)).tooltip(a.install ?? a.name)),
     ];
   }
 }

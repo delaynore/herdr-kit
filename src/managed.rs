@@ -5,7 +5,11 @@ use std::{fs, path::{Path, PathBuf}, process::Command};
 use uuid::Uuid;
 use crate::acp::known;
 
-fn root() -> PathBuf { crate::state_dir().join("installed-agents") }
+// Clearing Kit state must never uninstall programs.
+fn root() -> PathBuf {
+    let home = if cfg!(test) { crate::state_dir() } else { crate::home() };
+    home.join(".local/share/herdr-kit/agents")
+}
 
 fn receipt(root: &Path, bin: &str) -> Option<String> {
     let token = fs::read_to_string(root.join(bin)).ok()?;
@@ -18,6 +22,8 @@ fn executable(dir: &Path, bin: &str) -> Option<PathBuf> {
     for place in places {
         for suffix in if cfg!(windows) { &[".exe", ".cmd"][..] } else { &[""][..] } {
             let path = dir.join(place).join(format!("{bin}{suffix}"));
+            #[cfg(unix)]
+            if !known::runs(&path) { continue }
             if path.is_file() && path.canonicalize().ok()?.starts_with(dir.canonicalize().ok()?) {
                 return Some(path)
             }
@@ -44,19 +50,20 @@ fn remove(root: &Path, bin: &str, confirmed: &str) -> Result<()> {
 }
 
 pub fn cli(args: Vec<String>) -> Result<()> {
-    let id = args.get(1).context("missing agent")?;
-    let (_, about) = crate::server::about().into_iter().find(|(key, _)| key == id).context("unknown agent")?;
+    let id = args.get(1).context(tr!("Missing agent"))?;
+    let (_, about) = crate::server::about().into_iter().find(|(key, _)| key == id).context(tr!("Unknown agent"))?;
     let bin = known::row(id).map_or(id.as_str(), |r| r.bin);
     let root = root();
     fs::create_dir_all(&root)?;
     let lock = fs::File::create(root.join(format!("{bin}.lock")))?;
     lock.try_lock().context(tr!("An installation is already in progress"))?;
     if args[0] == "agent-remove" {
-        return remove(&root, bin, args.get(2).context("missing confirmation")?)
+        return remove(&root, bin, args.get(2).context(tr!("Missing confirmation"))?)
     }
     let agent = about();
     ensure!(agent["installed"] == false, "{}", tr!("This agent is already installed"));
-    let command = agent["install"].as_str().context("missing installer")?;
+    let command = agent["install"].as_str().context(tr!("Missing installer"))?;
+    ensure!(agent["manual"] != true, "{}", tr!("Install this agent manually on Windows"));
     let token = Uuid::new_v4().to_string();
     let dir = root.join(&token);
     fs::create_dir(&dir)?;
@@ -108,4 +115,3 @@ mod tests {
         assert!(external.exists());
     }
 }
-
