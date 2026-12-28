@@ -1,5 +1,10 @@
 // Russian, by the English text in the code. Forms for 1, 2 and 5 are divided by "|"; "##" tells apart meanings that Russian says differently.
 export default {
+  "Limit settings": "Настройки лимитов",
+  "Show in the bottom bar": "Показывать на нижней панели",
+  "Not supported yet": "Пока не поддерживается",
+  "No limits selected": "Лимиты не выбраны",
+  "No supported agents installed": "Нет установленных агентов с поддержкой лимитов",
   "Manual install on Windows": "В Windows установите вручную",
   "Uninstall {0} from Kit? Your chats will stay.": "Удалить {0} из Kit? Чаты сохранятся.",
   "Uninstall": "Удалить",

@@ -11,6 +11,8 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 
 ## [Unreleased]
 
+- The bottom bar spans the window. Choose which agents to show on the **Limits** tab.
+
 - On Windows, the agent name and **Manual** label share one line.
 
 - Use **+** in the model menu to choose any installed agent, customize shortcuts and confirm removal of copies installed privately by Kit.

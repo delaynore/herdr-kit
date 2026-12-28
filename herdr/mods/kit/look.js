@@ -2,14 +2,15 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, props } from "herdr";
-import { BIN } from "./engine.js";
+import { here, hasLimits } from "./agents.js";
+import { BIN, Engine } from "./engine.js";
 import { T } from "./lang.js";
 import { LOOK, LOOKS, lookId } from "./model.js";
 import { codes, FACES, font, setFont, terminalFont } from "./font.js";
 import { tip } from "./keys.js";
 import { known } from "./known.js";
 import * as store from "./store.js";
-import { icon, iconButton } from "./ui.js";
+import { icon, iconButton, programIcon, toggle } from "./ui.js";
 
 const hasProjects = l => l.list !== "threads", under = l => l.list === "split" || l.list === "projects", nests = l => under(l) && l.under !== "none", folds = l => under(l) && l.under === "threads", hasThreads = l => l.list !== "projects", split = l => l.list === "split";
 /** Some threads stand in more than one line: there's room for what they say. */
@@ -46,13 +47,26 @@ const PARTS = [
 const MIN = 0.85, MAX = 1.3, STEP = 0.05;
 
 export class Look {
-  constructor(cx) { this.focus = cx.focus_handle(); this.focus.focus(); this.tab = known().tab ?? "list"; known().tab = null; this.speech = null; this.trouble = null; if (this.tab === "speech") this.speak(cx); }
+  constructor(cx) { this.focus = cx.focus_handle(); this.focus.focus(); this.engine = new Engine(cx, ["catalog"], () => {}); this.tab = known().tab ?? props()?.tab ?? "list"; known().tab = null; this.speech = null; this.trouble = null; if (this.tab === "speech") this.speak(cx); }
   render(t) {
-    const tabs = h_flex().flex_none().gap(2).px(10).pt(9).children([["list", T("List")], ["fonts", T("Fonts")], ["speech", T("Language")]].map(([id, name]) => h_flex().id(`kit-look-tab-${id}`).h(26).px(10).items_center().rounded(7).cursor_pointer().font_medium()
+    const tabs = h_flex().flex_none().gap(2).px(10).pt(9).children([["list", T("List")], ["fonts", T("Fonts")], ["speech", T("Language")], ["limits", T("Limits")]].map(([id, name]) => h_flex().id(`kit-look-tab-${id}`).h(26).px(10).items_center().rounded(7).cursor_pointer().font_medium()
       .text_color(this.tab === id ? t.foreground : t.dim).when(this.tab === id, el => el.bg(t.selected)).hover(s => s.text_color(t.foreground)).on_click((_e, cx) => { this.tab = id; if (id === "speech" && !this.speech) this.speak(cx); cx.notify(); }).child(name)))
       .child(div().flex_1()).child(h_flex().id("kit-look-keys").h(26).px(8).items_center().rounded(7).cursor_pointer().text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip(tip(T("Keyboard shortcuts"), "keys")).on_click(() => { store.dismiss(); store.openKeys(); }).child(T("Keys")));
     return v_flex().id("kit-look").track_focus(this.focus).w_full().when(Boolean(props()?.tall), el => el.max_h(props().tall)).rounded(8).bg(t.popover).text_size(12.5).text_color(t.foreground)
-      .on_key_down((e, cx) => { if (e.key === "escape") { store.dismiss(); cx.stop_propagation(); } }).child(tabs).child(this.tab === "fonts" ? this.fonts(t) : this.tab === "speech" ? this.languages(t) : this.list(t));
+      .on_key_down((e, cx) => { if (e.key === "escape") { store.dismiss(); cx.stop_propagation(); } }).child(tabs).child(this.tab === "fonts" ? this.fonts(t) : this.tab === "speech" ? this.languages(t) : this.tab === "limits" ? this.limits(t) : this.list(t));
+  }
+  limits(t) {
+    const agents = here(), hidden = store.hiddenLimits();
+    return this.area("kit-look-limits").gap(3)
+      .child(div().px(8).py(6).flex_none().text_color(t.dim).child(agents.length ? T("Show in the bottom bar") : T("No agents installed")))
+      .children(agents.map(({ id, name }) => {
+        const supported = hasLimits(id);
+        return h_flex().h(36).flex_none().px(8).gap(9).items_center().text_color(supported ? t.foreground : t.dim)
+          .child(programIcon(t, { agent: id }, 16))
+          .child(div().flex_1().min_w(0).truncate().child(name))
+          .child(supported ? toggle(t, "show-limit-" + id, !hidden.includes(id), name, () => store.toggleLimitAgent(id))
+            : div().flex_none().text_size(12).child(T("Not supported yet")));
+      }));
   }
   area(id) { return v_flex().id(id).w_full().min_h(0).px(12).pt(9).pb(8).overflow_y_scrollbar().mode("always"); }
 

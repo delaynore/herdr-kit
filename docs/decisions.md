@@ -44,6 +44,7 @@ What the owner chose and why. A new decision goes at the end of its section with
 - **Work in the background is a pill with a list** (25.12.2026), as in Orca: a row for each command took too much room over the field. Subagents are counted and listed apart from commands: in one list they looked like just another command.
 - **A work summary in the chat** (28.12.2026). Adjacent commands share one row and output scrolls separately. The row says nothing of failed steps, as in Orca: an agent tries, fails and goes on by itself, so a red count only drew the eye. It was there for a few hours, and the owner had it removed the same day, on the phone too. The chat keeps the reading position so a long run of commands leaves the conversation readable.
 - **The window of limits is minimal and modern, and resets are used from it by hand** (28.12.2026), roughly as in Orca: the old table looked dated, and the number of resets was nowhere to be seen. The person presses and confirms; nothing uses a reset by itself.
+- **Limit visibility is independent of shortcuts** (29.12.2026). The bottom bar keeps chosen balances visible when the sidebar is closed. Settings list other installed agents so future providers have a place there. Only Claude Code, Codex and Antigravity supply balances for now.
 
 ## Threads
 

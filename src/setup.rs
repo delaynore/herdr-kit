@@ -62,8 +62,15 @@ fn layout(mut root: Value, was: Option<Value>) -> Result<Value> {
     // Rounded islands with air between them; Settings > Look still has the other choices.
     root["options"]["pane_gaps"]["default"] = "4".into();
     if let Some(o) = root["options"].as_object_mut() { o.shift_remove("space_marks"); o.shift_remove("helpers"); }
-    for (id, name) in [("sidebar-top", "top"), ("sidebar-footer", "foot"), ("tabs", "bar"), ("files", "files"), ("changes", "changes")] { need(&mut root, id)?["content"] = view(name); }
-    need(&mut root, "sidebar-footer")?["size"] = json!({"px": 36});
+    for (id, name) in [("sidebar-top", "top"), ("tabs", "bar"), ("files", "files"), ("changes", "changes")] { need(&mut root, id)?["content"] = view(name); }
+    // The limit strip belongs to the window and stays visible with the sidebar closed.
+    need(&mut root, "sidebar")?["children"].as_array_mut().context("no sidebar children")?.retain(|c| c["id"] != "sidebar-footer");
+    let panes = root["children"].take();
+    root["type"] = "column".into();
+    root["children"] = json!([
+        {"id": "kit-panes", "type": "row", "children": panes},
+        {"id": "kit-footer", "type": "block", "size": {"px": 36}, "content": view("foot")}
+    ]);
     // Our terminals stand below their tabs. Changing the layout redraws the window, so there is a block for each from the start (slots.js).
     let slots = std::iter::once(json!({"id": "side-none", "type": "block", "content": view("side-none")}))
         .chain((1..=SLOTS).map(|i| json!({"id": format!("side-{i}"), "type": "block", "content": {"terminal": format!("kit-side-{i}")}}))).collect::<Vec<_>>();
@@ -274,6 +281,9 @@ mod tests {
     #[test]
     fn the_layout_is_herdrs_own_with_our_blocks() {
         let mut l = layout(main(), None).unwrap();
+        assert_eq!(l["type"], "column");
+        assert_eq!(l["children"][1]["content"]["props"]["view"], "foot");
+        assert!(find(&mut l, "sidebar-footer").is_none());
         assert_eq!(l["link_handlers"], json!(["kit", "files"]));
         assert!(l.get("preview").is_none() && l["options"].get("helpers").is_none());
         assert_eq!(find(&mut l, "center").unwrap()["children"][0]["id"], "main");

@@ -271,7 +271,8 @@ export const openKeys = () => open({ kind: "dialog", width: 720, height: 560, pr
 export const openSave = file => open({ kind: "dialog", width: 470, height: 214, props: { view: "save", file } });
 export const openRename = row => open({ kind: "dialog", width: 420, height: 60, props: { view: "rename", row } });
 /** `tall`: the room below the button; there is more to choose from than a low window can show. */
-export const openLook = tall => open({ kind: "popup", width: 336, props: { view: "look", tall } });
+export const openLook = (tall, tab) => open({ kind: "popup", width: 398, props: { view: "look", tall, tab } });
+export const openLimitSettings = () => openLook(440, "limits");
 export const openHandoff = row => open({ kind: "dialog", width: 510, height: 414, props: { view: "transfer", row } });
 /** Who does the work another mod gives: { ask, tree }, `ask` comes back with the answer in `gave`. */
 export const openGive = ({ ask, tree }) => open({ kind: "popup", width: 290, props: { view: "give", ask, tree } });

@@ -63,8 +63,8 @@ Pure modules draw nothing and are checked in `tests/*.test.ts`. Put new logic in
 | `store.js` | shared state, opening and closing threads, sending comments |
 | `ui.js`, `motion.js`, `font.js`, `size.js`, `menus.js` | marks and buttons; motion; fonts; sizes and the mouse with the zoom taken into account; menus |
 | **Parts of the window** | |
-| `lists.js`, `look.js` | the sidebar; the window of its look and fonts |
-| `frame.js`, `dialogs.js` | the bar above the thread and the line under the sidebar, all key commands; menus, search, renaming, the list of keys |
+| `lists.js`, `look.js` | the sidebar; appearance, font, language and limit settings |
+| `frame.js`, `dialogs.js` | the bar above the thread and the full-width bottom bar, all key commands; menus, search, renaming, the list of keys |
 | `limits.js` | the window of limits: what is left, tokens by day, resets |
 | `bindings.js`, `keys.js` | the table of keys; their names in hints and the digits in the list |
 | `lang.js`, `ru.js`, `locale.js` | the words of the window, the Russian dictionary, the chosen language |
