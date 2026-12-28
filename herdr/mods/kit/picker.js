@@ -110,7 +110,9 @@ export class Picker {
       ...(team.length ? [h_flex().id("kit-agent-back").h(30).px(7).gap(7).flex_none().items_center().rounded(8).cursor_pointer().text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.more = false; cx.notify(); }).child(icon("chevron-left", 13)).child(T("All agents")), line(t), ...team.map(row)] : []),
       ...(absent().length ? [line(t), note(team.length ? T("Install in a terminal") : T("There are no agents yet. Choose one to install: a terminal will open"))] : []),
       ...absent().map(a => a.manual
-        ? v_flex().flex_none().px(9).py(5).text_color(t.dim).child(a.name).child(div().text_size(12).child(T("Manual install on Windows"))).tooltip(a.site)
+        ? h_flex().id(`kit-manual-${a.id}`).h(31).flex_none().px(9).gap(9).items_center().text_color(t.dim)
+          .child(programIcon(t, { agent: a.id }, 14)).child(div().flex_1().min_w(0).truncate().child(a.name))
+          .child(div().flex_none().text_size(12).child(T("Manual"))).tooltip([T("Manual install on Windows"), a.site].join("\n"))
         : this.menus.item(t, `kit-install-${a.id}`, false, a.name, null, () => store.start(null, inShell(shellWords([BIN, "agent-install", a.id])), home()), programIcon(t, { agent: a.id }, 14)).tooltip(a.install ?? a.name)),
     ];
   }

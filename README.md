@@ -82,7 +82,7 @@ Hold ⌘ or Ctrl, and the digits show beside the threads. All of them can be [ch
 
 Click **+** in the model menu to see all agents. Select an installed agent by name. Use the pin to show or hide its shortcut. Kit remembers this choice.
 
-Choose a missing agent to run its installer in a terminal. Reopen the menu after installation. The × beside a private copy removes it after confirmation. Your chats stay. Older and external installations have no removal button.
+Choose a missing agent to run its installer in a terminal. Reopen the menu after installation. On Windows, install agents marked **Manual** yourself. Hover over the row to see the website address. The × beside a private copy removes it after confirmation. Your chats stay. Older and external installations have no removal button.
 
 | Agent | Checked with its own program |
 | --- | --- |
