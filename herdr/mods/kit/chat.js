@@ -6,13 +6,16 @@ import { fileTools, menuFor, pictureFile } from "./file-tools.js";
 import { imageView } from "./image-view.js";
 import { Chats } from "./chats.js";
 import { action } from "./comments.js";
+import { command } from "./commands.js";
 import { bindKeys, chip, Composer } from "./composer.js";
+import { Cuts } from "./cuts.js";
 import { asOfNow, Conversation, outgoing } from "./conversation.js";
 import { Engine } from "./engine.js";
-import { aim, around, batch, blocks, edges, HEAD, markAt, PAD, PAGE, portion, PREFETCH, span, TURNS, viewport } from "./feed.js";
+import { aim, around, batch, blocks, edges, HEAD, inspected, markAt, opening, PAD, PAGE, portion, PREFETCH, readingAt, restoreTarget, resume, span, TURNS, viewport } from "./feed.js";
 import { Folders } from "./folders.js";
 import { fontKey } from "./font.js";
 import { ahead } from "./changes.js";
+import { missed } from "./mail.js";
 import { aheadTree } from "./files.js";
 import { Fresh } from "./fresh.js";
 import { pressed, tip } from "./keys.js";
@@ -23,9 +26,10 @@ import { prose } from "./prose.js";
 import { keep, known } from "./known.js";
 import { byRight, hearRight, measured, zoom } from "./size.js";
 import * as store from "./store.js";
-import { agentOf, here, modesOf, nameOf } from "./agents.js";
+import { agentOf, commandOptions, here, modesOf, nameOf } from "./agents.js";
 import { EFFORTS, handover, letter, leads, parts, resolve, unlinked, upNext, within, wrong } from "./talk.js";
 import { Rail } from "./rail.js";
+import { again, born, sweep, tell } from "./seats.js";
 import { Picker } from "./picker.js";
 import { FADE, GLIDE, MOVE, Motion, pill } from "./motion.js";
 import { changes, drop, output, Turn } from "./turn.js";
@@ -40,13 +44,15 @@ const TARGET = 0, MARK = 3, END = 5;
 const AHEAD = 300;
 /** Conversations kept ready to be shown at once; the engine has the others. */
 const PAGES = 8;
-/** How long the page before may stay on screen after a press, in milliseconds. */
+/** Time budget in milliseconds for the engine reply and for the layout after it. */
 const PATIENCE = 220;
+/** What a timer ends within a tenth of a second is over after so long, whether the timer came or not. */
+const STUCK = 1000;
 
 /** How much of what is drawn lies under the view. */
 const under = s => s.content_size().height - s.offset().y - s.viewport_size().height;
 /** Whether a view shows this already. The things in a turn are replaced when they change, so it's enough to compare which they are. */
-const same = (s, w) => s.look === w.look && s.near === w.near && (s.x === w.x || s.x.user === w.x.user && s.x.rest.length === w.x.rest.length && s.x.rest.every((i, n) => i === w.x.rest[n]));
+const same = (s, w) => s.look === w.look && s.near === w.near && (s.x === w.x || s.x.user === w.x.user && s.x.rest.length === w.x.rest.length && s.x.rest.at(-1) === w.x.rest.at(-1) && s.x.rest.every((i, n) => i === w.x.rest[n]));
 
 /** What is unfolded on a page. `rev` moves with every change: one thing folded and another unfolded are as many as before. */
 class Open extends Set {
@@ -63,6 +69,7 @@ export class Chat {
     this.cx = cx;
     /** Everything known about a chat on this screen, by the engine's id; "new" is the one being written. */
     this.pages = new Map();
+    this.cuts = new Cuts();
     this.motion = new Motion();
     this.menus = new Menus(this.motion, () => this.now?.composer.focus());
     this.engine = new Engine(cx, ["chats", "catalog", "sessions"], (topic, d) => this.hear(topic, d));
@@ -92,7 +99,7 @@ export class Chat {
     // The conversation, and how it's shown here.
     p = Object.assign(new Conversation(), { id, agent, cwd, shown: TURNS, tail: 0, heights: new Map(), seats: new Map(), gone: [], ticks: 0, open: new Open(), set: new Map(), stick: true, scroll: ScrollHandle.new() });
     p.composer = new Composer(cx, {
-      rows: id === "new" ? 2 : 1, placeholder: id === "new" ? T("Describe the task. @ for files, / for commands") : T("Message"),
+      rows: id === "new" ? 2 : 1, placeholder: id === "new" ? T("Describe the task. @ for files, / for commands") : T("Message. / for commands"),
       engine: this.engine, agent: () => upNext(p.state) ?? p.agent, focused: on => { store.keyboard.chat = on; if (on) known().typing = null; this.light(on); },
       send: (cx, swift) => this.send(cx, p, swift), long: (cx, text) => this.long(cx, p, text), changed: cx => this.keep(cx, p),
       past: () => p.items.filter(i => i.kind === "user" && i.text && !letter(i.text)).map(i => i.text).reverse(),
@@ -115,27 +122,43 @@ export class Chat {
   }
 
   /** Follows what the person opened. Runs outside of drawing: it makes fields and scrolls. */
-  async turn(cx, o) {
+  turn(cx, o) { return this.cuts.steps(wait => this.follow(cx, o, wait), () => this.reopen(o.at)); }
+  /** The way to a page was cut short: once more, but not without end. A page that is cut each time is shown as far as it got. */
+  reopen(at) {
+    if (this.want !== at) return;
+    if (this.tries?.at !== at) this.tries = { at, left: 4 };
+    if (this.tries.left-- > 0) { this.want = null; return; }
+    const { id } = this.aimed?.at === at ? this.aimed : {};
+    if (id && this.at === id) return;
+    // Not even on its way yet: what waits there is the page asked for before.
+    if (!id || this.next !== id) { this.await(null); this.land(null); return; }
+    this.land(id);
+    this.engine.call("chat.open", { chat: this.at, limit: PAGE }).catch(e => { this.failed = e; });
+  }
+  async follow(cx, o, wait) {
+    if (this.want !== o.at) return;
     this.failed = null;
     const mine = () => this.want === o.at, soon = cx.sleep(PATIENCE), keys = cx.sleep(40);
     if (o.new) {
       const { project } = store.draft();
       this.page(cx, "new", store.lastAgent(), project);
-      if (project && !this.folders.checkouts(project)) await Promise.race([soon, this.folders.trees(project)]);
+      if (project && !this.folders.checkouts(project)) await wait(Promise.race([soon, this.folders.trees(project)]));
       if (!mine()) return;
-      this.await(null); this.land("new");
+      this.await(null); this.aimed = { at: o.at, id: "new" }; this.land("new");
       cx.notify();
     } else {
       // The page on screen stays until the next one can be drawn whole. What takes longer than an eye forgives is waited for on an empty page: its name is on the bar.
-      let id = null, whole = false;
-      soon.then(() => { if (mine() && !whole && this.at !== id) { this.land(id); cx.notify(); } });
+      let id = null, waiting = true;
+      soon.then(() => { if (mine() && waiting && this.at !== id) { this.land(null); cx.notify(); } });
       try {
         // One the engine doesn't have any more is made again from what it was.
-        id = this.chats.heard && !this.chats.list.some(c => c.id === o.chat) ? null : o.chat ?? null;
-        if (!id && !o.session && !o.fork) { whole = true; return store.openNew(); }
+        // A copy just made here is known before the engine broadcasts its row.
+        id = this.chats.heard && this.created !== o.chat && !this.chats.list.some(c => c.id === o.chat) ? null : o.chat ?? null;
+        this.created = null;
+        if (!id && !o.session && !o.fork) { waiting = false; return store.openNew(); }
         if (!id) {
           const known = o.session && this.chats.list.find(c => c.session === o.session);
-          const r = known ? { chat: known.id } : await this.engine.call("chat.new", { agent: o.agent, cwd: o.cwd, session: o.session, fork: o.fork, before: o.before, of: o.of, leg: o.leg, title: o.title, updated: 0, open: o.order });
+          const r = known ? { chat: known.id } : await wait(this.engine.call("chat.new", { agent: o.agent, cwd: o.cwd, session: o.session, fork: o.fork, before: o.before, of: o.of, leg: o.leg, title: o.title, updated: 0, open: o.order }));
           if (!mine()) return;
           id = r.chat;
           // What was written in it goes over to it.
@@ -145,22 +168,24 @@ export class Chat {
         }
         const p = this.page(cx, id, o.agent, o.cwd);
         p.from = null;
-        this.await(this.at === id ? null : id);
+        this.await(this.at === id ? null : id); this.aimed = { at: o.at, id };
         if (p.stick) this.home(p);
         this.forget(p);
         const branch = this.branch(p);
-        await this.engine.call("chat.open", { chat: id, limit: PAGE, show: true });
-        if (this.next === id) await Promise.race([soon, Promise.all([p.branch ? null : branch, this.drawn(cx, p)])]);
+        await wait(this.engine.call("chat.open", { chat: id, limit: PAGE, show: true }));
+        if (!mine()) return;
+        waiting = false;
+        if (this.next === id) await wait(Promise.all([p.branch ? null : Promise.race([soon, branch]), this.cuts.steps(wait => this.drawn(cx, p, mine, wait), () => this.reopen(o.at))]));
       } catch (e) {
         if (mine()) this.failed = e;
       }
       if (!mine()) return;
-      whole = true;
+      waiting = false;
       if (this.at !== id) this.land(id);
       cx.notify();
     }
     // The press that opened it gives the keyboard to what's under it; take it once that's over.
-    await keys;
+    await wait(keys);
     if (mine() && store.chatShown()) this.now?.composer.focus();
     cx.notify();
   }
@@ -171,12 +196,37 @@ export class Chat {
     this.ofKids();
   }
   /** Everything on a page has its size, its visuals and pictures, and it stands at its end. */
-  async drawn(cx, p) {
+  async drawn(cx, p, mine, wait) {
+    const s = p.scroll, fillUntil = Date.now() + PATIENCE;
+    let until = fillUntil, last = p.layout;
     this.settle(p); cx.notify();
-    const made = s => s.near === "-" || s.h !== undefined && !s.waits && ![...s.visuals.values()].some(v => v.hold.waits?.());
-    while (this.next === p.id && !(p.whole && p.foot !== undefined && [...p.seats.values()].every(made) && p.scroll.content_size().height && (!p.stick || under(p.scroll) <= 1))) {
-      if (p.stick && under(p.scroll) > 1) { p.scroll.scroll_to_item(END); cx.notify(); }
-      await cx.sleep(4);
+    const made = s => s.near === "-" || born(s) && s.h !== undefined && !s.waits && ![...s.visuals.values()].some(v => v.hold.waits?.());
+    while (Date.now() < until) {
+      await wait(cx.sleep(4));
+      if (!mine() || this.next !== p.id) return;
+      // ScrollHandle keeps the previous visit's measurements while hidden.
+      if (last === p.layout) continue;
+      last = p.layout;
+      const { from } = viewport(p);
+      const step = opening({
+        stick: p.stick, off: s.offset().y, vh: s.viewport_size().height, total: s.content_size().height,
+        from, older: p.reading.older, retry: p.retry === "before", loading: p.loading,
+        measured: p.whole && p.foot !== undefined && last.foot === p.foot && [...p.seats.values()].every(made),
+      });
+      if (step === "show") {
+        if (this.restore(p)) { cx.notify(); continue; }
+        return;
+      }
+      // Give the last batch time to reach the bottom, even if it arrived
+      // just as the budget for requesting more history ran out.
+      if (step === "read" || step === "more") {
+        if (Date.now() >= fillUntil) return;
+        until = Date.now() + PATIENCE;
+        if (step === "read") this.loadPage(cx, p, "before");
+        else this.more(p, blocks(p), from);
+      }
+      if (step === "end") s.scroll_to_item(END);
+      if (!p.loading) cx.notify();
     }
   }
   /** Shows a page from now on, null: an empty one. One that has its words is there at once, those of a slow one fade in. */
@@ -213,6 +263,7 @@ export class Chat {
   leave() {
     if (this.at && this.at !== "new") this.unfollow(this.at);
     this.rail.close(); this.jumping = null;
+    if (this.now?.ready && !this.now.stick && !this.now.lift) this.remember(this.now);
     if (this.now) { this.now.loading = this.now.pageKey = null; this.now.selections?.clear(); }
     this.menus.now = this.big = this.found = null;
   }
@@ -231,6 +282,8 @@ export class Chat {
         // One the engine has forgotten is made again from what it was.
         if (this.at && this.at !== "new" && !this.chats.list.some(c => c.id === this.at)) this.want = null;
         else if (this.now && this.at !== "new") this.engine.call("chat.open", { chat: this.at, limit: PAGE }).catch(e => { this.failed = e; });
+        // The question about it may have gone with the old link.
+        if (this.now && this.at !== "new" && this.now.branch === undefined) this.branch(this.now);
       }
       return this.ofKids() || back || this.at === "new" && shown;
     } else if (topic.startsWith("chat:")) {
@@ -244,14 +297,18 @@ export class Chat {
         p.loading = null;
       }
       if (p.stick && p === this.now && p.dragUntil > Date.now() && this.dragged(p)) p.stick = false;
+      const keep = inspected(p, d);
       const last = p.items.at(-1), { first, done } = p.hear(d);
       const news = !p.stick && !p.unseen && (d.item || d.snapshot && last && last.id !== p.items.at(-1)?.id);
       if (news) p.unseen = true;
       this.rail.update(p, d);
       p.agent = p.state?.agent ?? p.agent;
       // The way there folds itself when the answer is ready.
-      if (done && !p.stick && [...p.seats.values()].some(s => (s.x.root ?? s.x).id === done)) p.open.add(done);
-      else if (done && !p.open.has(done)) p.seats.get(done)?.motion.flip(done);
+      if (keep) {
+        p.open.add(keep);
+        (p.inspected ??= new Set()).add(keep);
+      }
+      if (done && !p.open.has(done)) p.seats.get(done)?.motion?.flip(done);
       if (d.state) p.ticks++;
       if (d.item && !first && !p.stick && (p.past || p.tail && last?.id === d.item.id)) return Boolean(news);
       if (p.stick) p.scroll.scroll_to_item(END);
@@ -298,19 +355,25 @@ export class Chat {
   }
   /** Brings the views in line with it; true when some came or went. Makes views, so never during a drawing. */
   settle(p) {
-    for (const s of p.gone.splice(0)) drop(s);
+    const gone = p.gone.splice(0);
+    return this.cuts.run(() => { for (const s of gone) drop(s); return this.arrange(p); }, () => { p.gone.push(...gone); p.range = null; });
+  }
+  arrange(p) {
     this.watched(p);
+    // Views asked for in a call that was cut short never came: they are asked for again, a few at a time, so that this call ends in time.
+    p.lost = sweep(p.seats) ? (p.lost ?? 0) + 1 : 0;
     const { older, body } = this.plan(p), on = new Set(), all = [...older, ...body].filter(w => w.near !== "-"), none = all.filter(w => !p.seats.has(w.key));
     // A page nobody sees yet is made over several frames, and the one on screen goes on moving.
-    const now = this.next === p.id ? portion(none) : new Set(none);
+    const now = this.next === p.id || p.lost ? portion(none) : new Set(none);
     p.whole = now.size === none.length;
     let moved = false;
     for (const w of all) {
       on.add(w.key);
       const s = p.seats.get(w.key);
+      if (s) s.index = w.index;
       if (!s && !now.has(w)) moved = true;
       else if (!s) { const seat = { chat: this, p, h: p.heights.get(w.key), ...w }; seat.view = this.cx.new(Turn, { seat }); p.seats.set(w.key, seat); moved = true; }
-      else if (!same(s, w)) { Object.assign(s, w); s.view.set_props({ seat: s }); }
+      else if (!same(s, w)) { Object.assign(s, w); if (!tell(p.seats, s)) moved = true; }
     }
     // Still in the last drawing: let go of after the next one.
     for (const [key, s] of p.seats) if (!on.has(key)) { p.seats.delete(key); p.gone.push(s); moved = true; }
@@ -324,7 +387,7 @@ export class Chat {
   async extend(cx, p, back = 0) {
     const was = p.items, limit = Math.max(was.length + PAGE, back + 40);
     await this.engine.call("chat.open", { chat: p.id, limit });
-    for (let i = 0; p.items === was && p === this.now && i < 75; i++) await cx.sleep(20);
+    for (let i = 0; p.items === was && (p === this.now || p.id === this.next) && i < 75; i++) await cx.sleep(20);
   }
   /** Read just the missing page. A late reply cannot overwrite an open,
    *  a jump, a different thread or a message received during the read. */
@@ -332,29 +395,36 @@ export class Chat {
     const view = p.reading, next = direction === "after", id = view.items[next ? view.items.length - 1 : 0]?.id;
     if (!id || p.loading || p.retry === direction || !(next ? p.past : view.older)) return;
     const token = p.loading = { direction };
-    cx.spawn(async cx => {
+    cx.spawn(cx => this.cuts.steps(async wait => {
       try {
         if (!p.paged) {
           token.before = id;
-          await this.extend(cx, p);
+          await wait(this.extend(cx, p));
           if (p.loading === token) p.retry = direction;
           return;
         }
-        const page = await this.engine.call("chat.history", { chat: p.id, [direction]: id, limit: PAGE });
+        const page = await wait(this.engine.call("chat.history", { chat: p.id, [direction]: id, limit: PAGE }));
         // Keep the measurements and their native target in one layout.
-        while (p.lift && p.loading === token && p === this.now) await cx.sleep(16);
-        if (p.loading !== token || p !== this.now || view !== p.reading) return;
+        while (p.lift && p.loading === token && p === this.now) await wait(cx.sleep(16));
+        if (p.loading !== token || p !== this.now && p.id !== this.next || view !== p.reading) return;
         const count = p.items.length;
         if (next ? p.browse(page) : view.prepend(page)) {
           if (p.items.length !== count) this.rail.update(p, { added: p.items.length - count });
+          if (p.stick) p.scroll.scroll_to_item(END);
           this.settle(p);
+          p.missed = 0;
         } else p.retry = direction;
       } catch {
         if (p.loading === token) p.retry = direction;
       } finally {
         if (p.loading === token) { p.loading = null; cx.notify(); }
       }
-    });
+    }, () => {
+      if (p.loading !== token) return;
+      // The place on the page asks for it again by itself, a few times.
+      p.loading = null; p.missed = (p.missed ?? 0) + 1;
+      if (p.missed > 3) { p.missed = 0; p.retry = direction; }
+    }));
   }
   /** First measure the new views out of sight. During the one layout that
    *  precedes a native scroll, offset both columns by their added height.
@@ -365,39 +435,58 @@ export class Chat {
     const mine = p.lift = { step: 0 };
     p.mark = markAt(list[from], { y: 0 });
     p.shown += n;
-    this.settle(p); cx.notify();
-    cx.spawn(async cx => {
+    const undo = () => { if (p.lift === mine) p.lift = p.mark = p.range = null; };
+    this.cuts.run(() => { this.settle(p); cx.notify(); }, undo);
+    cx.spawn(cx => this.cuts.steps(async wait => {
       for (let frame = 0; frame < 12; frame++) {
-        await cx.sleep(16);
+        await wait(cx.sleep(16));
         if (p.lift !== mine) return;
         const earlier = viewport(p).older;
         if (earlier.every(w => p.heights.has(w.key) && !p.seats.get(w.key)?.waits)) break;
       }
       mine.step = 1; cx.notify();
-      await cx.sleep(24);
+      await wait(cx.sleep(24));
       if (p.lift !== mine) return;
       mine.step = 2;
       p.scroll.scroll_to_item(MARK); cx.notify();
       // A slow frame can keep the old offset through another wheel event.
       // Never reuse the native target for a second prepend until it landed.
       for (let frame = 0; frame < 12; frame++) {
-        await cx.sleep(16);
+        await wait(cx.sleep(16));
         if (p.lift !== mine) return;
         if (mine.offset !== undefined && p.scroll.offset().y - mine.offset >= mine.up / 2) break;
       }
       p.lift = p.mark = null;
       p.range = null;
       this.settle(p); cx.notify();
-    });
+    }, undo));
   }
-  still(p) { p.stick = false; p.wheel = Date.now() + 450; this.again(); }
+  remember(p, key) {
+    if (p.lift || this.jumping || p.paging || p.framing) return;
+    p.place = readingAt(viewport(p), p.scroll.offset().y, key);
+  }
+  restore(p) {
+    if (!p.place || p.stick || p.lift || this.jumping || p.paging || p.framing) return false;
+    const s = p.scroll, place = p.place;
+    p.place = null;
+    const target = restoreTarget(viewport(p), place, s.offset().y, s.viewport_size().height, s.content_size().height);
+    if (target === null) return false;
+    p.target = target;
+    s.scroll_to_item(TARGET);
+    return true;
+  }
+  still(p, key) {
+    if (key) this.remember(p, key);
+    p.stick = false; p.downUntil = 0;
+    this.again();
+  }
   /** How much of the conversation is cut above because its place got lower. */
   cut(p) { return p.foot === undefined ? 0 : Math.max(0, Math.round(p.scroll.viewport_size().height - (this.height ?? 0) + p.foot)); }
   /** The scroll handle still reports the previous layout for a frame.
    *  Mount the destination before it can become visible. */
   frame(p) {
     p.range = p.size = null;
-    const token = p.framing = {};
+    const token = p.framing = { at: Date.now() };
     this.cx.timer.after(100, cx => {
       if (p.framing !== token) return;
       p.framing = null;
@@ -408,6 +497,7 @@ export class Chat {
   home(p) {
     this.jumping = p.lift = p.mark = p.loading = p.past = null;
     this.frame(p);
+    p.place = null; p.downUntil = 0;
     p.stick = true; p.unseen = false; p.lid = p.tail = 0;
     const list = blocks(p);
     p.shown = batch(list, list.length, -1) || TURNS;
@@ -427,15 +517,16 @@ export class Chat {
     const s = p.scroll, vh = s.viewport_size().height, down = key === "pagedown";
     if (down && p.stick) return true;
     const step = Math.max(1, vh - this.cut(p) - 48);
-    p.stick = false; p.wheel = Date.now();
+    p.stick = false; p.place = null; p.downUntil = down ? Date.now() + 500 : 0;
     p.target = down ? s.offset().y + vh + step : Math.max(0, s.offset().y - step);
-    p.paging = true;
+    p.paging = { at: Date.now() };
     s.scroll_to_item(TARGET); cx.notify();
-    this.cx.timer.after(65, cx => { p.paging = false; if (p === this.now) this.watch(cx); });
+    this.cx.timer.after(65, cx => { p.paging = null; if (p === this.now) this.watch(cx); });
     return true;
   }
   wheel(e, cx, p) {
-    p.wheel = Date.now();
+    if (!e.delta.y) return;
+    p.place = null; p.downUntil = e.delta.y < 0 ? Date.now() + 400 : 0;
     const s = p.scroll;
     if (p.lift?.step === 2) cx.notify();
     if (e.delta.y > 0 && p.stick && (s.content_size().height > s.viewport_size().height + 1 || p.reading.older)) { p.stick = false; cx.notify(); }
@@ -444,9 +535,9 @@ export class Chat {
   // Input precedes native layout. Coalesce events and sample once after it.
   sampleScroll(p) {
     if (p.checking) return;
-    p.checking = true;
+    p.checking = { at: Date.now() };
     this.cx.timer.after(16, cx => {
-      p.checking = false;
+      p.checking = null;
       if (p !== this.now) return;
       this.watch(cx);
       if (p.dragUntil > Date.now()) this.sampleScroll(p);
@@ -457,11 +548,22 @@ export class Chat {
     const s = p.scroll;
     return p.size && s.offset().y < p.off - 1 && p.size === `${s.content_size().height} ${s.viewport_size().height}` && under(s) > 1;
   }
+  /** Fill the room above a short tail without losing the last message. */
+  more(p, list, from) {
+    p.shown += batch(list, from, -1);
+    p.scroll.scroll_to_item(END);
+    this.settle(p);
+  }
   /** Stays at the end while new text comes, until the person scrolls up. */
   watch(cx) {
+    if (this.cuts.mend()) cx.notify();
     if (this.stale) { this.stale = false; cx.notify(); }
     const p = this.now;
     if (!p || window()?.visible === false || !store.chatShown()) return;
+    // Each of them ends by a timer, and a call that was cut takes the timers it asked for with it.
+    for (const k of ["framing", "paging", "checking"]) if (p[k] && Date.now() - p[k].at > STUCK) p[k] = null;
+    // The call that lost a view may have been cut short before it asked for a drawing.
+    if (!this.late && [...p.seats.values()].some(x => !born(x))) cx.notify();
     // The clocks of what is going on, once a second.
     if (Date.now() - (this.tick ?? 0) > 1000 && (p.working || p.state?.jobs?.length)) { this.tick = Date.now(); p.ticks++; this.settle(p); if (p.state.jobs?.length) cx.notify(); }
     if (this.menus.now === "jobs" && !p.state?.jobs?.some(j => j.back)) { this.menus.close(); cx.notify(); }
@@ -470,7 +572,11 @@ export class Chat {
     if (!vh || !total || !p.ready || p.lift || p.paging || p.framing || this.jumping) return;
     if (p.pageKey) { const key = p.pageKey; p.pageKey = null; this.navigate(cx, p, key); return; }
     const size = `${total} ${vh}`, left = total - vh - off;
-    if (p.stick && this.dragged(p)) { p.stick = false; cx.notify(); }
+    if (p.dragUntil > Date.now() && off !== p.off) {
+      p.downUntil = off > p.off ? Date.now() + 400 : 0;
+      if (p.stick && this.dragged(p)) { p.stick = false; cx.notify(); }
+    }
+    if (this.restore(p)) { cx.notify(); return; }
     const resized = p.size !== size;
     p.size = size; p.off = off;
     if (this.watched(p) && this.settle(p)) cx.notify();
@@ -482,15 +588,15 @@ export class Chat {
     if (edge.after && p.past && p.tail <= PREFETCH) this.loadPage(cx, p, "after");
     if (edge.before && !p.stick) return this.lift(cx, p, list, from);
     if (edge.after && p.tail || edge.before && p.stick) {
-      if (edge.after) p.tail -= batch(list, to, 1);
-      else { p.shown += batch(list, from, -1); s.scroll_to_item(END); }
-      this.settle(p); cx.notify(); return;
+      if (edge.after) { p.tail -= batch(list, to, 1); this.settle(p); }
+      else this.more(p, list, from);
+      cx.notify(); return;
     }
     // Grown (or the room for it shrank) under a view that follows it: go after it.
     if (p.stick && left > 1 && resized) { s.scroll_to_item(END); cx.notify(); }
     // At the very top what was cut above comes down.
     else if (!p.stick && off <= 1 && Math.abs(this.cut(p) - (p.lid ?? 0)) > 1) { p.lid = this.cut(p); cx.notify(); }
-    else if (!p.stick && edge.follow && Date.now() - (p.wheel ?? 0) > 100) {
+    else if (!p.stick && resume(edge, p.downUntil, Date.now())) {
       p.stick = true; p.unseen = false; this.settle(p); cx.notify();
     }
   }
@@ -572,9 +678,9 @@ export class Chat {
   /** Brings one item to the top of the view, loading and unfolding what hides it. */
   jump(cx, p, id) {
     const token = this.jumping = {}, current = () => this.jumping === token && p === this.now;
-    return new Promise(done => cx.spawn(async cx => {
+    return new Promise(done => cx.spawn(cx => this.cuts.steps(async wait => {
       p.lift = p.loading = null;
-      p.stick = false; p.wheel = Date.now() + 800;
+      p.stick = false; p.place = null; p.downUntil = 0;
       const start = !id;
       if (start && !p.reading.older) id = p.reading.firstVisible;
       if (!p.reading.index.has(id)) {
@@ -583,12 +689,12 @@ export class Chat {
           const back = this.found?.hits.find(i => i.id === id)?.from_end;
           const saved = p.prompts?.find(i => i.id === id)?.back;
           const distance = start ? p.older : saved;
-          await this.extend(cx, p, back ?? (p.items.length + (distance ?? 0))).catch(() => {});
+          await wait(this.extend(cx, p, back ?? (p.items.length + (distance ?? 0))).catch(() => {}));
           // A cut journal only knows it has a prefix until the first read.
-          if (current() && start && p.older) await this.extend(cx, p, p.items.length + p.older).catch(() => {});
+          if (current() && start && p.older) await wait(this.extend(cx, p, p.items.length + p.older).catch(() => {}));
         } else {
           const where = start ? { first: true } : { around: id };
-          const page = await this.engine.call("chat.history", { chat: p.id, ...where, limit: PAGE }).catch(() => null);
+          const page = await wait(this.engine.call("chat.history", { chat: p.id, ...where, limit: PAGE }).catch(() => null));
           if (!current()) return done();
           const count = p.items.length;
           if (!page || !p.browse(page)) { this.failed = T("Could not load that message"); cx.notify(); return done(); }
@@ -612,16 +718,16 @@ export class Chat {
       // A scroll goes only as far as it takes to show a point. So first one a screen below the place, then one a little above it: from either side the place ends up near the top.
       const over = this.found ? 100 : 60, to = y => { p.mark = markAt(list[at], { y, hit: id }); if (this.settle(p)) cx.notify(); p.scroll.scroll_to_item(MARK); cx.notify(); };
       to(p.scroll.viewport_size().height - over);
-      await cx.sleep(120);
+      await wait(cx.sleep(120));
       if (!current()) return done();
       to(-over - this.cut(p));
       // Leave the marker in place through native layout before a prepend
       // can reuse it, including on a monitor drawing at 30 Hz.
-      await cx.sleep(75);
+      await wait(cx.sleep(75));
       if (!current()) return done();
       if (this.settle(p)) cx.notify();
       done();
-    })).finally(() => { if (current()) this.jumping = null; });
+    }, done))).finally(() => { if (current()) this.jumping = null; });
   }
 
   /** The checkout a page is in; outside git, and until it's known, its folder. */
@@ -633,16 +739,82 @@ export class Chat {
 
   /** Words in the field answer the question of the thread's own agent. */
   replies(p) { return Boolean(p.state?.asks?.length) && !p.waits[0].of && !p.composer.files.length && !p.edit && !p.state.to; }
+  /** Local commands never become question answers or collect pending comments and files. */
+  runCommand(cx, p) {
+    const c = p.composer, s = p.state, agent = upNext(s) ?? p.agent, options = commandOptions(agent);
+    const current = this.picker.now(agent, this.chosen(p), agent === p.agent ? s?.actual_model : null);
+    const cmd = command(c.text, options, { ...current, speed: current.was });
+    if (!cmd) return false;
+    const { action, error, set, title, instructions, question } = cmd;
+    const fail = message => { this.failed = { said: true, message }; cx.notify(); return true; };
+    if (error) return fail(error);
+    if (p.edit) return fail(T("Finish editing before running a command"));
+    if (["compact", "clear", "fork", "side", "context", "rename"].includes(action) && p.id === "new") return fail(T("Send a message first"));
+    if (["compact", "clear", "context"].includes(action) && s?.to) return fail(T("Finish switching agents first"));
+    if (["fork", "side"].includes(action) && !s?.session) return fail(T("Send a message first"));
+    if (action === "compact" && !p.older && !p.items.some(i => i.kind === "user")) return fail(T("Send a message first"));
+    if (action === "context" && (!s?.ctx?.[0] || !s.ctx[1])) return fail(T("Context usage is not available yet"));
+    this.failed = null;
+    const text = c.text;
+    c.set(""); c.hints.close();
+    const row = { chat: p.id, agent: p.agent, cwd: p.cwd, session: s?.session, project: s?.project, title: s?.title };
+    if (set) this.choose(cx, p, set);
+    else if (action === "model" || action === "effort") {
+      this.picker.opened(cx, agent, current.known);
+      this.menus.now = "model";
+    } else if (action === "permissions") this.menus.now = "mode";
+    else if (action === "plan" || action === "default") this.choose(cx, p, { mode: action === "plan" ? "plan" : "ask" });
+    else if (action === "context") this.menus.now = "ctx";
+    else if (action === "usage") store.openLimits();
+    else if (action === "resume") store.openSearch();
+    else if (action === "fork") store.openCopy(row);
+    else if (action === "rename" && !title) store.openRename(row);
+    else if (action === "diff") store.showPanel("changes", true);
+    else {
+      p.busy = true;
+      // `given`: the engine may have it. `copy`: made for a question on the side.
+      let given = false, copy = null;
+      const close = () => this.engine.call("chat.close", { chat: copy.chat }).catch(() => {});
+      cx.spawn(cx => this.guard(cx, () => this.cuts.steps(async wait => {
+        const give = asked => { given = true; return wait(asked); };
+        try {
+          if (question) {
+            copy = await wait(this.engine.call("chat.new", { of: p.id, fork: s.session, agent: p.agent, cwd: p.cwd, title: question.slice(0, 60), mode: s.mode, model: s.model, effort: s.effort }));
+            await give(this.engine.once(cx, "chat.send", { chat: copy.chat, text: question, files: [] }));
+            if (this.now === p && store.chatShown()) { this.created = copy.chat; store.openChat(copy); }
+          } else if (instructions) await give(this.engine.once(cx, "chat.send", { chat: p.id, text: "/compact " + instructions, files: [], later: true }));
+          else if (title) await give(this.engine.call("chat.set", { chat: p.id, title }));
+          else {
+            await give(this.engine.call("chat." + action, { chat: p.id }));
+            if (action === "clear" && this.now === p) { this.home(p); this.settle(p); }
+          }
+        } catch (e) {
+          if (!c.text) c.set(text);
+          if (copy && !e.unsure) close();
+          throw e;
+        } finally { p.busy = false; this.keep(null, p); }
+      }, () => {
+        p.busy = false;
+        if (given) return;
+        if (!c.text) c.set(text);
+        if (copy) close();
+      })));
+    }
+    this.keep(null, p);
+    cx.notify();
+    return true;
+  }
   /** After the turn that is going; `swift`: into it, and from an empty field the first that waits goes. `root`: sent from beside the code: all comments of that folder. `now`: the comments with the lines they are about by now. */
   send(cx, p, swift, root, now) {
     if (p.busy) return;
+    if (!now && root === undefined && p.composer.text.startsWith("/") && this.runCommand(cx, p)) return;
     if (!now && this.notes(p, root).length) {
       p.busy = true;
-      cx.spawn(async cx => {
-        const old = this.notes(p, root), now = await Promise.race([asOfNow(this.engine, old), cx.sleep(1000).then(() => old)]);
+      cx.spawn(cx => this.cuts.steps(async wait => {
+        const old = this.notes(p, root), now = await wait(Promise.race([asOfNow(this.engine, old), cx.sleep(1000).then(() => old)]));
         p.busy = false;
         this.send(cx, p, swift, root, now); cx.notify();
-      });
+      }, () => { p.busy = false; }));
       return;
     }
     const ask = p.state?.asks?.[0], edit = p.edit, beside = root !== undefined;
@@ -658,9 +830,12 @@ export class Chat {
     if (ask && p.waits[0].of) swift = false;
     // Words instead of a button: an answer to a question, or why not. An earlier message said anew is neither, nor are words for the agent that goes on.
     else if (!beside && this.replies(p)) {
-      p.composer.clear(); this.keep(null, p);
-      if (ask.kind === "question") this.reply(cx, p, [...p.asked.on, text], list, kept);
-      else this.answer(cx, p, { ask }, { choice: "deny", message: text }, list, kept);
+      let back = () => { back = () => {}; p.composer.put(kept); };
+      this.cuts.run(() => {
+        p.composer.clear(); this.keep(null, p);
+        if (ask.kind === "question") this.reply(cx, p, [...p.asked.on, text], list, () => back());
+        else this.answer(cx, p, { ask }, { choice: "deny", message: text }, list, () => back());
+      }, () => back());
       return;
     }
     p.busy = true;
@@ -669,42 +844,78 @@ export class Chat {
     // Without one the words stay until they stand in the conversation: a moment with neither would be a blink.
     let stays = p.id === "new" && store.draft().tree !== "new";
     const free = () => { if (stays) { stays = false; p.composer.less(kept); } };
-    if (!apart) { if (edit) this.unedit(null, p); else if (!stays) p.composer.clear(); }
-    cx.spawn(async cx => {
-      // `q`: the chat it goes to. Words that didn't get through come back into its field.
-      let q = p.id === "new" ? null : p;
-      try {
-        if (!q) q = await this.begin(cx, p, text, title, free);
-        const shown = this.now === q;
-        if (shown) this.home(q);
-        this.settle(q);
-        cx.notify();
-        if (p !== q && shown) await this.engine.call("chat.open", { chat: q.id, limit: PAGE });
-        await this.engine.call("chat.send", { chat: q.id, text, files, ...(edit && !apart ? { instead: edit.id } : swift ? {} : { later: true }) });
-        if (list.length) store.markSent(list);
-        if (shown && this.now === q) q.composer.focus();
-      } catch (e) {
-        this.failed = e;
-        const back = q ?? p;
-        if (apart || stays) ; else if (edit) { const was = back.composer.held; back.composer.set(kept.text); back.composer.files = kept.files; back.edit = { ...edit, was }; } else back.composer.put(kept);
-      }
-      if (p.id === "new") q?.say(null);
+    // Words that didn't get through come back into the field, once.
+    let back = to => {
+      back = () => {};
+      if (apart || stays) return;
+      if (edit) { const was = to.composer.held; to.composer.set(kept.text); to.composer.files = kept.files; to.edit = { ...edit, was }; } else to.composer.put(kept);
+    };
+    // Where it goes: the chat's `id`, and `q`, its page. `given`: the engine may have it, so the words aren't ours to put back.
+    const to = p.id === "new" ? { id: null, q: null } : { id: p.id, q: p };
+    let given = false;
+    // A call was cut, nothing more would come of this message: the field is free for the next.
+    let undo = () => {
+      undo = () => {};
+      const { id, q } = to, made = p.id === "new" && id, there = !made || store.opened().chat === id;
       p.busy = false;
-      // Until now a message on its way was still a draft, in case the app went.
-      for (const x of new Set([p, q ?? p])) this.keep(null, x);
-      if (q && this.now === q) this.settle(q);
+      if (made) {
+        q?.say(null);
+        // It is opened anew, though the list may not know it yet.
+        if (there) this.created = id;
+        if (this.at === id) this.want = null;
+        // Nobody has seen this one, and the next try makes another.
+        if (!there && !given) { if (q?.composer.full) p.composer.put(q.composer.held); this.engine.call("chat.close", { chat: id }).catch(() => {}); }
+      }
+      if (!given) back(there && q ? q : p);
+    };
+    this.cuts.run(() => {
+      if (!apart) { if (edit) this.unedit(null, p); else if (!stays) p.composer.clear(); }
       cx.notify();
-    });
-    cx.notify();
+      cx.spawn(cx => this.cuts.steps(async wait => {
+        const link = this.engine.ws;
+        try {
+          if (!to.q) await this.begin(cx, p, text, title, free, to, wait);
+          const { q } = to, shown = this.now === q;
+          if (shown) this.home(q);
+          this.settle(q);
+          cx.notify();
+          if (p !== q && shown) {
+            // A link that comes back opens the page by itself; the message has to wait for it.
+            await wait(this.engine.call("chat.open", { chat: q.id, limit: PAGE }).catch(e => { if (!unlinked(e.message)) throw e; }));
+            for (let i = 0; i < 300 && !this.engine.ws; i++) await wait(cx.sleep(200));
+          }
+          const sent = this.engine.once(cx, "chat.send", { chat: q.id, text, files, ...(edit && !apart ? { instead: edit.id } : swift ? {} : { later: true }) });
+          given = true;
+          await wait(sent);
+          p.busy = false;
+          if (list.length) store.markSent(list);
+          if (shown && this.now === q) q.composer.focus();
+        } catch (e) {
+          p.busy = given = false;
+          // An engine that ended before a new thread got anywhere has forgotten it: the words stay on the page for a new one. The list of the new link tells.
+          const { q } = to, forgotten = q && q !== p && this.link !== link && this.link === this.engine.ws && !this.chats.list.some(c => c.id === q.id);
+          this.failed = forgotten ? missed() : e;
+          back(q && !forgotten ? q : p);
+        }
+        const { q } = to;
+        if (p.id === "new") q?.say(null);
+        // Until now a message on its way was still a draft, in case the app went.
+        for (const x of new Set([p, q ?? p])) this.keep(null, x);
+        if (q && this.now === q) this.settle(q);
+        cx.notify();
+      }, () => undo()));
+    }, () => undo());
   }
-  /** Makes a chat for its first message and shows it, with the message in it already. A person who has gone elsewhere meanwhile stays there. */
-  async begin(cx, p, text, title, free) {
+  /** Makes a chat for its first message and shows it, with the message in it already: `to` hears of it. A person who has gone elsewhere meanwhile stays there. */
+  async begin(cx, p, text, title, free, to, wait) {
     let d = store.draft();
     const agent = store.lastAgent(), set = this.chosen(p);
     if (!d.project) throw new Error(T("Choose a project##ask"));
     // The checkout chosen last time may be gone by now: then it's the project's own, as the row under the field says.
-    if (d.tree && d.tree !== "new") d = there(d, await this.folders.trees(d.project));
-    const r = await this.engine.call("chat.new", { agent, ...startOf(d), title, ...set }), q = this.page(cx, r.chat, agent, r.cwd);
+    if (d.tree && d.tree !== "new") d = there(d, await wait(this.folders.trees(d.project)));
+    const r = await wait(this.engine.call("chat.new", { agent, ...startOf(d), title, ...set }));
+    to.id = r.chat;
+    const q = to.q = this.page(cx, r.chat, agent, r.cwd);
     if (d.tree === "new") this.folders.forget(d.project);
     // The next one doesn't start in a new worktree by itself, nor in one that is gone.
     if (store.draft().project === d.project && (d.tree === "new" || !d.tree)) store.setDraft({ tree: null, from: null });
@@ -715,7 +926,7 @@ export class Chat {
     const git = d.tree !== "new" && this.folders.checkouts(d.project);
     if (git) q.branch = where(d, git).branch;
     store.setFold(r.project, true);
-    if (this.at !== "new" || !store.chatShown()) return q;
+    if (this.at !== "new" || !store.chatShown()) return;
     // What was written while it was made goes on in it.
     if (p.composer.full) { q.composer.put(p.composer.held); p.composer.clear(); }
     // The field goes down from the middle to its place under the conversation.
@@ -723,20 +934,23 @@ export class Chat {
     store.openChat({ chat: r.chat, agent, cwd: r.cwd, project: r.project, title });
     this.want = store.opened().at; this.await(null); this.at = r.chat;
     this.branch(q);
-    return q;
   }
-  /** `of`: the child that asks, if it isn't this thread; `list`: comments said with it; `kept`: what was in the field, to put back if it doesn't get there. */
-  answer(cx, p, { ask, of }, a, list = [], kept = null) {
-    cx.spawn(cx => this.guard(cx, async () => {
-      try { await this.engine.call("chat.answer", { chat: of?.id ?? p.id, ask: ask.id, ...a }); }
-      catch (e) { if (kept) p.composer.put(kept); throw e; }
+  /** `of`: the child that asks, if it isn't this thread; `list`: comments said with it; `back`: puts back what was said, if it doesn't get there. */
+  answer(cx, p, { ask, of }, a, list = [], back = () => {}) {
+    let given = false;
+    cx.spawn(cx => this.guard(cx, () => this.cuts.steps(async wait => {
+      try {
+        const sent = this.engine.once(cx, "chat.answer", { chat: of?.id ?? p.id, ask: ask.id, ...a });
+        given = true;
+        await wait(sent);
+      } catch (e) { back(); throw e; }
       if (list.length) store.markSent(list);
-    }));
+    }, () => { if (!given) back(); })));
   }
   /** Goes to the next question, or sends the answers once all are there. */
-  reply(cx, p, words, list = [], kept = null) {
-    const x = p.waits[0], notes = [...p.asked.notes, ...list], answers = p.reply(words, list);
-    if (answers) this.answer(cx, p, x, { choice: "allow", answers }, notes, kept);
+  reply(cx, p, words, list = [], back = () => {}) {
+    const x = p.waits[0], a = p.asked, notes = [...a.notes, ...list], answers = p.reply(words, list);
+    if (answers) this.answer(cx, p, x, { choice: "allow", answers }, notes, () => { p.unreply(x, a); back(); });
     cx.notify();
   }
 
@@ -817,7 +1031,9 @@ export class Chat {
       cx.write_to_clipboard(text);
       cx.stop_propagation();
     };
-    const scrollKey = key => (_e, cx) => { if (!this.navigate(cx, p, key)) cx.propagate(); };
+    // These local actions have no command outside Kit. An empty thread
+    // consumes the key too, otherwise Herdr reports an unknown command.
+    const scrollKey = key => (_e, cx) => { this.navigate(cx, p, key); };
     const root = measured(hearRight(v_flex().id("kit-chat")).size_full().min_h(0).relative().bg(t.background).text_color(t.foreground).text_size(13).track_focus(this.focus)
       // A press on the text leaves the keyboard here: what is typed next still belongs in the field.
       .key_context("KitChat").on_action("kit_find", (_e, cx) => { this.look(cx); cx.notify(); })
@@ -837,7 +1053,9 @@ export class Chat {
         else if (e.key_char) { p.composer.focus(); p.composer.ta.replace(e.key_char); }
         else return;
         cx.stop_propagation(); cx.notify();
-      }), (s, cx) => { const w = Math.floor(s.w), h = Math.floor(s.h); if (w !== this.width || h !== this.height) { this.width = w; this.height = h; cx.notify(); } })
+      }), (s, cx) => { const w = Math.floor(s.w), h = Math.floor(s.h); if (w !== this.width || h !== this.height) {
+        if (p?.ready && !p.stick && !p.place && this.width !== undefined) this.remember(p);
+        this.width = w; this.height = h; cx.notify(); } })
       .on_drop((e, cx) => { if (p) { p.composer.attach(e.paths); p.composer.focus(); cx.notify(); } });
     // The page that comes next is made ready where nobody sees it.
     const next = this.next && this.pages.get(this.next);
@@ -951,9 +1169,10 @@ export class Chat {
   // A conversation
 
   feed(t, p) {
+    if (p.id === this.next) p.layout = { foot: p.foot };
     const { more, older: before, body: rest } = this.plan(p), all = p.reading.turns, seen = p.seats, wants = [...before, ...rest].filter(w => w.near !== "-");
     // Something a turn shows has changed with a press here: its view learns it right after this drawing.
-    if (!this.late && wants.some(w => !seen.has(w.key) || !same(seen.get(w.key), w))) { this.late = true; this.cx.spawn(async cx => { await cx.sleep(1); this.late = false; if ((this.now === p || this.next === p.id) && this.settle(p)) cx.notify(); }); }
+    if (!this.late && wants.some(w => !born(seen.get(w.key)) || !same(seen.get(w.key), w))) { this.late = true; this.cx.spawn(async cx => { await cx.sleep(again(p.lost)); this.late = false; if ((this.now === p || this.next === p.id) && this.settle(p)) cx.notify(); }); }
     // Hundreds of measured turns outside the viewport take one spacer on
     // either side. Native layout sees just the nearby interactive views.
     const part = (list, end = false) => {
@@ -963,7 +1182,7 @@ export class Chat {
       for (const w of list) {
         const seat = seen.get(w.key);
         if (w.skip !== null) h += w.skip;
-        else if (seat) { flush(); out.push(seat.view); }
+        else if (born(seat)) { flush(); out.push(seat.view); }
         else if (p.heights.has(w.key)) h += p.heights.get(w.key);
         else continue;
         if (!end || w !== list.at(-1)) h += w.gap;
@@ -998,7 +1217,7 @@ export class Chat {
         if (p !== this.now || e.pressed_button !== "left") return;
         const right = e.bounds.width - e.local_position.x;
         if (right < 0 || right > 24 * zoom()) return;
-        p.dragUntil = Date.now() + 100;
+        p.place = null; p.dragUntil = Date.now() + 100;
         this.sampleScroll(p);
       })
       .child(v_flex().id(`kit-feed-${p.id}`).w_full().flex_1().min_h(p.held ?? 0).overflow_y_scroll().track_scroll(p.scroll)
@@ -1009,7 +1228,7 @@ export class Chat {
       .child(Scrollbar.vertical(`kit-feed-${p.id}`).absolute().inset_0())
       .children(!this.found && p === this.now ? this.rail.render(t, p, Math.max(0, p.scroll.viewport_size().height - this.cut(p)), this.width ?? 800) : [])
       .children(this.found && p === this.now ? [this.motion.enter("finder", this.finder(t), { rise: -6, top: 8, how: FADE, place: x => x.absolute().right(16) })] : [])
-      .children(p !== this.now ? [] : this.motion.presence("end", !p.stick && (p.unseen || p.past || p.tail > 0 || under(p.scroll) > 40), () => h_flex().w_full().justify_center().child(h_flex().id("kit-end").h(30).when(!p.unseen, el => el.w(30)).when(p.unseen, el => el.px(11).gap(6).text_size(12).child(T("New messages"))).items_center().justify_center().rounded(15).border_1().border_color(t.border).bg(t.popover).shadow_lg().text_color(t.muted).cursor_pointer().hover(s => s.text_color(t.foreground))
+      .children(p !== this.now ? [] : this.motion.presence("end", !p.stick && (p.unseen || p.past || p.tail > 0 || p.working || under(p.scroll) > 40), () => h_flex().w_full().justify_center().child(h_flex().id("kit-end").h(30).when(!p.unseen, el => el.w(30)).when(p.unseen, el => el.px(11).gap(6).text_size(12).child(T("New messages"))).items_center().justify_center().rounded(15).border_1().border_color(t.border).bg(t.popover).shadow_lg().text_color(t.muted).cursor_pointer().hover(s => s.text_color(t.foreground))
         .tooltip(T("To the last message")).accessibility_label(T("To the last message")).on_click((_e, cx) => { this.home(p); this.settle(p); cx.notify(); }).child(icon("arrow-down", 15))), { rise: 0, how: FADE, place: x => x.absolute().left(0).right(0).bottom(8) }));
     // Out of sight it lies under the page before it, as large as that one: the same way from the root, so all it has made stays with it.
     const place = p === this.now ? x => x.flex_1().min_h(0).w_full() : x => x.absolute().top(0).left(0).right(0).bottom(p.foot ?? 0).opacity(0);
@@ -1099,10 +1318,10 @@ export class Chat {
     this.catalog = this.picker.catalog = { claude: { models: [{ id: "opus", name: "Opus 5.6", efforts: ["low", "high"], speeds: [{ id: "fast", name: "Fast" }] }], now: { model: "opus", mode: "full" } } };
     const p = this.page(cx, "s", "claude", "/a"), tool = (id, x) => ({ id, kind: "tool", tool: { icon: "terminal", title: id, st: "ok", ...x }, ts: 2000 });
     p.ready = true; p.branch = "main"; p.stick = false; p.older = 3;
-    p.items = [{ id: "u", kind: "user", text: "Hello\nworld", files: [{ path: "/a/x.rs", name: "x.rs" }], ts: 1000 }, { id: "th", kind: "think", text: "Thinking" }, tool("ls", { detail: "ls -la", out: "a" }),
+    p.items = [{ id: "u", kind: "user", text: "Hello\nworld", files: [{ path: "/a/x.rs", name: "x.rs" }], ts: 1000 }, { id: "th", kind: "think", text: "Thinking" }, tool("ls", { detail: "ls -la", out: "a", st: "error" }),
       tool("edit", { icon: "edit", path: "/a/b.js", diff: [{ k: "+", s: "1" }] }), { id: "a", kind: "text", text: "# Done\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\n1\n```", ts: 9000, end: 9000 },
       { id: "u2", kind: "user", text: "more", ts: 10_000 }, { id: "n", kind: "note", text: T("Context compacted") }, { id: "e", kind: "error", text: T("Error") }, tool("now", { st: "run", now: "x" })];
-    for (const id of ["u", "th", "ls", "edit"]) p.open.add(id);
+    for (const id of ["u", "g-th", "th", "ls", "edit"]) p.open.add(id);
     p.state = { status: "blocked", session: "s", ctx: [10, 100], asks: [{ id: "q", kind: "question", questions: [{ id: "0", text: "How?", multi: true, options: [{ label: "So", description: "here" }] }] }] };
     p.items.push({ id: "ag", kind: "tool", ts: 1, tool: { icon: "agent", title: "check", st: "run", steps: 2, now: "x", detail: "Check it", kids: [{ id: "k", icon: "terminal", title: "ls", st: "ok" }, { id: "k2", icon: "say", title: "Looking", st: "ok" }] } }, { id: "er", kind: "error", why: "limit", until: Date.now() + 9e6, text: "The limit is used up", ts: 1 });
     p.open.add("ag").add("plan"); p.peek = { id: "j", at: Date.now(), text: "a\nb" }; p.edit = { id: "u" };

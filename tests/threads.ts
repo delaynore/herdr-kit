@@ -125,6 +125,28 @@ try {
   check(sent.includes(prompt.text.trim()) && sent.includes(`kit read ${quick} --all`) && sent.includes("Review the header"), "the chosen brief arrived");
   check(await until(() => of(task.id)?.parent === fresh.id) && (await items(quick)).length === before && of(quick).open, "the successor gets children and no message is sent to the source");
 
+  const { chat } = await call("chat.new", { agent: "codex", cwd, mode: "edits" });
+  await call("chat.send", { chat, text: "hello" });
+  await call("chat.clear", { chat }).then(() => check(false, "clear waited"), e => check(e.message.includes("pending work"), "clear refuses to interrupt a turn"));
+  await call("chat.compact", { chat });
+  check(await until(() => of(chat)?.ctx?.[0] === 3000 && of(chat)?.status === "idle"), "Codex compacts after the answer");
+  const compacted = await items(chat), old = of(chat).session;
+  check(compacted.at(-1)?.kind === "note" && compacted.filter(i => i.kind === "user").length === 1, "compaction is a native call, never a prompt");
+  await call("chat.clear", { chat });
+  check((await items(chat)).map(i => i.id).join() === "cleared", "the thread starts over");
+  await tell(chat, "again");
+  check(of(chat).session !== old && of(chat).mode === "edits" && (await items(chat)).filter(i => i.kind === "user").length === 1, "new session in the same thread, same permissions");
+  const past = await call("chat.new", { agent: "codex", cwd, session: old });
+  check(past.chat !== chat && (await items(past.chat))[0].text === "hello", "the old session still opens");
+
+  const limits = async () => (await call("usage")).codex;
+  check((await limits()).resets?.count === 2 && (await limits()).windows[0].percent === 72, "Codex tells how many resets there are", JSON.stringify(await limits()));
+  writeFileSync(join(home, ".codex/deaf"), "");
+  await call("usage.reset").then(() => check(false, "a lost answer is told"), () => check(true, "a lost answer is told"));
+  check(await call("usage.reset") === "alreadyRedeemed" && (await limits()).resets.count === 1 && (await limits()).windows[0].percent === 0, "the next try doesn't use up a second reset", JSON.stringify(await limits()));
+  rmSync(join(home, ".codex/deaf"));
+  check(await call("usage.reset") === "nothingToReset" && (await limits()).resets.count === 1, "a full limit keeps the reset");
+
   const alone = Bun.spawnSync([join(state, "agent/bin/kit"), "threads"], { env }).stdout.toString(); check(alone.includes("Lead"), "a person may call it too");
   const lost = Bun.spawnSync([join(state, "agent/bin/kit"), "new", "x"], { env: { ...env, HERDR_KIT_CHAT: "gone" } }); check(lost.exitCode === 1 && lost.stderr.toString().includes("no thread in Herdr"), "a stranger may not");
 } finally {

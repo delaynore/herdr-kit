@@ -4,19 +4,85 @@ English · [Русский](CHANGELOG.ru.md)
 
 What changes for the people who use herdr-kit. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions are [SemVer](https://semver.org): before 1.0 a minor version may change how things work.
 
+## Fork changes
+
+- You can select Antigravity CLI in chat. Install `agy` and sign in with `agy login`.
+- Choose which agents to show in the limits panel. It now includes Antigravity alongside Claude and Codex.
+
 ## [Unreleased]
 
-## [0.23.0] - 2026-12-27
+## [0.24.2] - 2026-12-28
+
+### Fixed
+
+- **The same fixes as in 0.24.1,** which was never published: the chat recovers after Herdr stops it halfway, and a message goes only once when the link to the engine breaks.
+
+## [0.24.1] - 2026-12-28
+
+### Fixed
+
+- **A message or an answer sent while the link to the engine broke** goes only once: the window asks the engine whether it has it. The words come back into the field only if it hasn't, or if the engine doesn't come back within a minute.
+- **The chat on a busy computer** also recovers when Herdr stops it while it sends, scrolls, opens a thread or begins a new one. Words that weren't sent come back into the field.
+- **An interactive block in a reply** that couldn't be made is made again. If that doesn't help, its code is shown and the rest of the reply stays readable.
+- **The window** no longer stops talking to the engine after messages have been scrolled away while they were loading something.
+
+## [0.24.0] - 2026-12-28
 
 ### Added
 
-- Choose which agents to show in the limits panel. It now includes Antigravity alongside Claude and Codex.
+- **Resets of Codex limits.** The window under **Left** shows how many you have and until when, and uses one after you confirm. Trying again after a lost answer doesn't use up a second one. For Claude a button opens its page of resets on claude.ai.
+
+### Changed
+
+- **The window of limits** is cleaner: a bar for each limit, the time left until it resets, the last seven days in one line and a button to refresh.
+
+## [0.23.3] - 2026-12-28
+
+### Fixed
+
+- **A chat on a busy computer** no longer gets stuck on “This view could not be re-rendered”. If Herdr stops the chat halfway through its work, the missing messages come back by themselves.
+- **The link to the engine** comes back after such a stop as well: before, the chat could stay silent until Herdr was restarted.
+
+## [0.23.2] - 2026-12-28
+
+### Changed
+
+- **On the phone** failed steps no longer add an error count or turn red. The step itself keeps a quiet mark. The relay needs an update for this.
+
+## [0.23.1] - 2026-12-28
+
+### Changed
+
+- **Failed steps** no longer put a red count in the chat. Expand the steps to see which one failed. Errors that stop the agent are shown as before.
+
+## [0.23.0] - 2026-12-28
+
+### Added
+
+- **Agent steps** share one row. Click a failure to inspect the command. The summary also shows when a retry succeeded.
+- **Command output** scrolls separately. Copy the command or its saved output independently.
+
+### Fixed
+
+- **Long chats** reuse history measurements as the reply streams. Selecting text or opening a step pauses following. Returning to a recent thread keeps your reading position.
+
+## [0.22.2] - 2026-12-28
+
+### Fixed
+
+- **Chat** no longer flickers or jumps as commands and subagents report progress during a long reply.
+
+## [0.22.1] - 2026-12-28
+
+### Fixed
+
+- **Opening a chat** no longer shifts the conversation several times as collapsed agent steps load.
 
 ## [0.22.0] - 2026-12-27
 
 ### Added
 
-- You can select Antigravity CLI in chat. Install `agy` and sign in with `agy login`.
+- **Commands in chat** – type `/` to compact context, start over, change models or open a copy. The list also includes all commands and skills the agent offers for the project. Codex distinguishes `/compact` from a skill named `$compact`.
 
 ## [0.21.2] - 2026-12-27
 
@@ -269,9 +335,17 @@ The first release. Tested with Herdr 0.1.21 on macOS (Apple Silicon) and Linux.
 
 The texts of the window are in Russian.
 
-[Unreleased]: https://github.com/delaynore/herdr-kit/compare/v0.23.0...HEAD
-[0.23.0]: https://github.com/delaynore/herdr-kit/compare/0121d81...v0.23.0
-[0.22.0]: https://github.com/delaynore/herdr-kit/compare/5c824a7...v0.22.0
+[Unreleased]: https://github.com/KirillSachkov/herdr-kit/compare/v0.24.2...HEAD
+[0.24.2]: https://github.com/KirillSachkov/herdr-kit/compare/v0.24.1...v0.24.2
+[0.24.1]: https://github.com/KirillSachkov/herdr-kit/compare/v0.24.0...v0.24.1
+[0.24.0]: https://github.com/KirillSachkov/herdr-kit/compare/v0.23.3...v0.24.0
+[0.23.3]: https://github.com/KirillSachkov/herdr-kit/compare/v0.23.2...v0.23.3
+[0.23.2]: https://github.com/KirillSachkov/herdr-kit/compare/v0.23.1...v0.23.2
+[0.23.1]: https://github.com/KirillSachkov/herdr-kit/compare/v0.23.0...v0.23.1
+[0.23.0]: https://github.com/KirillSachkov/herdr-kit/compare/v0.22.2...v0.23.0
+[0.22.2]: https://github.com/KirillSachkov/herdr-kit/compare/v0.22.1...v0.22.2
+[0.22.1]: https://github.com/KirillSachkov/herdr-kit/compare/v0.22.0...v0.22.1
+[0.22.0]: https://github.com/KirillSachkov/herdr-kit/compare/v0.21.2...v0.22.0
 [0.21.2]: https://github.com/KirillSachkov/herdr-kit/compare/v0.21.1...v0.21.2
 [0.21.1]: https://github.com/KirillSachkov/herdr-kit/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/KirillSachkov/herdr-kit/compare/v0.20.0...v0.21.0

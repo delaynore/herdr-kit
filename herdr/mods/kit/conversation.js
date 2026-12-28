@@ -1,7 +1,7 @@
 // What is known of one conversation: what was said in it, what the agent asks, and what goes with the next message. No drawing here, tests/chat.test.ts runs it.
 import { format, locate } from "./code.js";
 import { T } from "./lang.js";
-import { fullOf, turns } from "./talk.js";
+import { fullOf, streamingText, turns } from "./talk.js";
 
 /** What the agent gets: the words, and the comments after them. `title`: how a new chat is called. */
 export function outgoing(text, notes) {
@@ -88,9 +88,26 @@ export class Conversation {
     const changed = this.#changed;
     this.#changed = Infinity;
     if (this.#draft !== null && !this.items.length) return this.#turns = turns([{ id: "draft", kind: "user", text: this.#draft }], true);
+    if (this.working && changed === this.items.length - 1) {
+      const updated = streamingText(this.#turns?.at(-1), this.items[changed]);
+      if (updated) {
+        this.#turns[this.#turns.length - 1] = updated;
+        return this.#turns;
+      }
+    }
     for (let i = (this.#turns?.length ?? 0) - 1; i > 0; i--) {
       const user = this.#turns[i].user, at = user && this.index.get(user.id);
-      if (user && at < changed && this.items[at] === user) return this.#turns = turns(this.items, this.working, at, this.#turns.slice(0, i));
+      if (!user || !(at < changed) || this.items[at] !== user) continue;
+      // Only the last slot of a projection may change in place. Its identity
+      // is also the feed's revision. Older edits and new turns get a new list.
+      if (i === this.#turns.length - 1) {
+        const tail = turns(this.items, this.working, at, [this.#turns[i - 1]]);
+        if (tail.length === 2) {
+          this.#turns[i] = tail[1];
+          return this.#turns;
+        }
+      }
+      return this.#turns = turns(this.items, this.working, at, this.#turns.slice(0, i));
     }
     return this.#turns = turns(this.items, this.working);
   }
@@ -175,10 +192,15 @@ export class Conversation {
   reply(words, notes = []) {
     const a = this.asked, { ask } = this.waits[0];
     a.answers = { ...a.answers, [a.question.id]: words };
-    a.notes = [...a.notes, ...notes]; a.on = new Set(); a.n++;
+    a.notes = [...a.notes, ...notes]; a.was = a.on; a.on = new Set(); a.n++;
     if (a.n < ask.questions.length) return null;
     this.#begun.delete(keyOf(this.waits[0]));
     return a.answers;
+  }
+  /** The answers didn't get to the one that asked: only the last question is asked again. `x`: who asks, `a`: its `asked`. */
+  unreply(x, a) {
+    const { [a.question.id]: _last, ...answers } = a.answers;
+    this.#begun.set(keyOf(x), Object.assign(a, { answers, n: a.n - 1, on: a.was }));
   }
 
   /** Comments that go with the next message: not sent, in the files of this chat, not taken off by the person. */

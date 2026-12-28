@@ -8,7 +8,7 @@ mod outline;
 mod threads;
 pub use legs::{Leg, Next};
 pub use threads::plain;
-use std::{collections::{HashMap, HashSet}, path::PathBuf, sync::{Arc, Mutex, MutexGuard, RwLock, atomic::{AtomicBool, AtomicU64, Ordering}}, time::{Duration, Instant}};
+use std::{collections::{HashMap, HashSet}, future::Future, path::PathBuf, sync::{Arc, Mutex, MutexGuard, RwLock, atomic::{AtomicBool, AtomicU64, Ordering}}, time::{Duration, Instant}};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Meta {
@@ -85,11 +85,20 @@ pub struct Meta {
     pub from: Option<String>,
     #[serde(default)]
     pub handoff: bool,
+    /// The last things views asked for and that were done, by the marks they gave them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<String>,
     /// What waits in `Talk`, as it was when this was written.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     queue: Vec<Value>,
 }
 impl Meta {
+    /// Keep the previous sessions searchable, without resuming any of them on a later agent switch.
+    pub fn retire(&mut self, old: Option<String>) {
+        (self.fork, self.before, self.since) = (None, None, None);
+        let legs = std::mem::take(&mut self.legs).into_iter().filter(|l| !l.theirs).map(|l| l.session);
+        self.past.extend(legs.chain(old));
+    }
     /// The error its last turn ended with: no file of an agent has it. None once a terminal went on after it.
     fn broke(&self, items: &[Value]) -> Option<Value> {
         let mut asked = items.iter().rev().filter(|i| i["kind"] == "user" && i["mid"] != true).map(|i| i["id"].as_str());
@@ -123,6 +132,8 @@ pub struct Inner {
     undone: Option<String>,
     /// Changed items are on their way to the views.
     scheduled: bool,
+    /// Marks of what views asked for and what isn't over yet.
+    doing: Vec<String>,
 }
 
 impl Inner {
@@ -145,7 +156,26 @@ pub struct Chat {
     all: std::sync::Weak<Chats>,
 }
 
+/// A mark whose job goes on. It ends with the job however that ends, or whoever asks would wait for good.
+struct Doing<'a>(&'a Chat, &'a str);
+impl<'a> Doing<'a> {
+    fn new(c: &'a Chat, mark: &'a str) -> Self { c.lock().doing.push(mark.into()); Doing(c, mark) }
+}
+impl Drop for Doing<'_> {
+    fn drop(&mut self) { if let Ok(mut i) = self.0.inner.lock() { i.doing.retain(|m| m != self.1); } }
+}
+
+/// How many marks a chat remembers: a view asks about one within a minute.
+const MARKS: usize = 16;
+
 impl Chat {
+    /// Whether what a view asked for under this mark was done. What is still going on is waited for.
+    pub async fn sent(&self, mark: &str) -> bool {
+        loop {
+            { let i = self.lock(); if !i.doing.iter().any(|m| m == mark) { return i.meta.marks.iter().any(|m| m == mark) } }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
     pub fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap()
     }
@@ -313,7 +343,7 @@ impl Chats {
                 // Its draft is kept by its id, for as long as there is something to copy.
                 if now().saturating_sub(m.made) > COPY || !all.agent(&m.agent).is_ok_and(|a| a.has(from)) { continue }
             // Opened and never spoken in: there is no session behind it, only a name.
-            } else if m.end.is_empty() && m.legs.is_empty() && m.agent == "claude" && m.session.as_deref().and_then(history::claude_file).is_none() { continue }
+            } else if m.end.is_empty() && m.legs.is_empty() && m.past.is_empty() && m.agent == "claude" && m.session.as_deref().and_then(history::claude_file).is_none() { continue }
             // The daemon went in the middle of a turn: the person has to know that nobody finished it.
             if m.end == "working" { (m.end, m.line) = ("error".into(), tr!("Interrupted: the engine restarted").into()); }
             if let Err(e) = all.make(m).map(|c| all.insert(c)) { eprintln!("chats.json: {e}"); }
@@ -366,9 +396,10 @@ impl Chats {
         talk.queue = meta.queue.clone();
         // One that is new has no past to read.
         let loaded = meta.session.is_none() && meta.fork.is_none() && meta.legs.is_empty();
+        if loaded && !meta.past.is_empty() { talk.load(vec![cleared()], vec![]); }
         Ok(Arc::new(Chat {
             id: meta.id.clone(), agent: RwLock::new(self.agent(&meta.agent)?), claude: Default::default(), acp: Default::default(), op: Default::default(), hub: self.hub.clone(), all: self.me.clone(),
-            inner: Mutex::new(Inner { talk, meta, loaded, cut: false, history: Arc::new(()), used: Instant::now(), limit: 200, told: None, undone: None, scheduled: false }),
+            inner: Mutex::new(Inner { talk, meta, loaded, cut: false, history: Arc::new(()), used: Instant::now(), limit: 200, told: None, undone: None, scheduled: false, doing: vec![] }),
         }))
     }
     fn each(&self) -> Vec<Arc<Chat>> {
@@ -419,7 +450,7 @@ impl Chats {
         // The last to write has the newest. What ends because the daemon does was cut off: that's already written.
         let over = self.saving.lock().unwrap();
         if *over { return }
-        let metas: Vec<Meta> = self.each().iter().map(|c| { let i = c.lock(); Meta { queue: i.talk.owed(), ..i.meta.clone() } }).filter(|m| m.session.is_some() || m.fork.is_some() || !m.legs.is_empty()).collect();
+        let metas: Vec<Meta> = self.each().iter().map(|c| { let i = c.lock(); Meta { queue: i.talk.owed(), ..i.meta.clone() } }).filter(|m| m.session.is_some() || m.fork.is_some() || !m.legs.is_empty() || !m.past.is_empty()).collect();
         if let Err(e) = serde_json::to_string_pretty(&metas).map_err(Into::into).and_then(|s| crate::cache::write_down(&self.file, s)) {
             eprintln!("save chats: {e}");
         }
@@ -562,6 +593,22 @@ impl Chats {
         c.agent().ready(c).await
     }
 
+    /// Does what a view asked for under a mark of its own. A view whose link went before the answer asks by the mark whether that was done: `Chat::sent`.
+    pub async fn once(&self, c: &Arc<Chat>, mark: &str, job: impl Future<Output = Result<()>>) -> Result<()> {
+        if mark.is_empty() { return job.await }
+        let doing = Doing::new(c, mark);
+        let done = job.await;
+        if done.is_ok() {
+            let mut i = c.lock();
+            i.meta.marks.push(mark.into());
+            let old = i.meta.marks.len().saturating_sub(MARKS);
+            i.meta.marks.drain(..old);
+        }
+        drop(doing);
+        // The next engine is asked too.
+        if done.is_ok() { self.save(); }
+        done
+    }
     /// `instead`: the person went back to this message of theirs and wrote it anew.
     pub async fn send(&self, c: &Arc<Chat>, text: &str, files: &[String], instead: Option<&str>) -> Result<()> {
         if text.trim().is_empty() && files.is_empty() { return Ok(()) }
@@ -649,6 +696,31 @@ impl Chats {
         i.undone = Some(id.into());
         if let Some(n) = i.talk.place(id) { i.talk.cut(n); }
         self.hub.renew(&c.topic(), c.snapshot(&i, &[]));
+        Ok(())
+    }
+    /// A clean session in the same row. Never interrupt a job or carry a pending message across the boundary.
+    pub async fn clear(&self, c: &Arc<Chat>) -> Result<()> {
+        self.open()?;
+        let _one = c.op.lock().await;
+        {
+            let i = c.lock();
+            if !i.talk.quiet() || !i.talk.owed().is_empty() { bail!(said!("Finish pending work and empty the queue before clearing the conversation")) }
+            if i.meta.session.is_none() && i.meta.fork.is_none() && i.meta.legs.is_empty() { bail!(said!("The chat is still empty")) }
+        }
+        c.agent().leave(c).await?;
+        {
+            let mut i = c.lock();
+            let m = &mut i.meta;
+            let old = m.session.take();
+            m.retire(old);
+            m.end.clear();
+            m.line.clear();
+            m.asked = None;
+            m.updated = now();
+            (i.loaded, i.cut, i.history, i.undone) = (true, false, Arc::new(()), None);
+        }
+        c.with(|t| { t.gone(); t.model = None; t.anew(cleared()); });
+        self.save();
         Ok(())
     }
     /// After the turn that goes on: an agent told to do it now would drop its work.
@@ -1160,6 +1232,28 @@ mod tests {
         let again = b.again();
         let c = again.get(&c.id).unwrap();
         assert_eq!(c.lock().talk.queue.iter().map(|q| q["text"].as_str().unwrap().to_owned()).collect::<Vec<_>>(), ["не успел"]);
+    }
+    #[tokio::test]
+    async fn clearing_preserves_the_saved_thread_and_leaves_no_context_after_restart() {
+        let b = bench();
+        let c = b.chat();
+        b.all.send(&c, "previous", &[], None).await.unwrap();
+        c.with(|t| { t.done(None); t.park(waiting("later")); });
+        assert!(b.all.clear(&c).await.is_err());
+        let id = c.lock().talk.queue[0]["id"].as_str().unwrap().to_owned();
+        c.with(|t| { t.unqueue(&id); t.ctx = Some((500, 1000)); });
+        let old = c.lock().meta.session.clone().unwrap();
+        b.all.clear(&c).await.unwrap();
+        assert_eq!(c.lock().talk.ctx, None);
+        let again = b.again();
+        let c = again.get(&c.id).unwrap();
+        assert_eq!(c.lock().talk.items(), &[cleared()]);
+        assert_eq!(c.lock().meta.past, [old]);
+        assert!(c.lock().meta.session.is_none());
+        again.set(&c, &json!({"agent": "codex"})).unwrap();
+        again.send(&c, "next", &[], None).await.unwrap();
+        assert!(c.lock().meta.legs.is_empty());
+        assert_eq!(*b.other.before.lock().unwrap(), [None]);
     }
     #[tokio::test]
     async fn making_it_shorter_waits_for_the_end_of_the_turn() {
