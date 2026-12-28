@@ -1,4 +1,8 @@
 {
+  "This installation has changed": "Эта установка изменилась",
+  "An installation is already in progress": "Установка уже идёт",
+  "This agent is already installed": "Этот агент уже установлен",
+  "The installer did not provide a private executable for Kit": "Установщик не создал отдельную программу для Kit",
   "Couldn't read limits from {0}": "Не удалось получить лимиты из {0}",
   "A reset is already being used": "Сброс уже выполняется",
   "Codex didn't say how the reset ended": "Codex не сообщил, чем закончился сброс",

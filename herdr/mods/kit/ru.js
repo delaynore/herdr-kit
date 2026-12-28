@@ -1,5 +1,12 @@
 // Russian, by the English text in the code. Forms for 1, 2 and 5 are divided by "|"; "##" tells apart meanings that Russian says differently.
 export default {
+  "Uninstall {0} from Kit? Your chats will stay.": "Удалить {0} из Kit? Чаты сохранятся.",
+  "Uninstall": "Удалить",
+  "Could not uninstall the agent": "Не удалось удалить агента",
+  "Uninstalling…": "Удаление…",
+  "Hide from shortcuts": "Убрать из быстрого доступа",
+  "Show in shortcuts": "В быстрый доступ",
+  "All agents": "Все агенты",
   "Run tests": "Запуск тестов",
   "Search files": "Поиск по файлам",
   "Check changes": "Проверка изменений",

@@ -11,6 +11,8 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 
 ## [Unreleased]
 
+- Use **+** in the model menu to choose any installed agent, customize shortcuts and confirm removal of copies installed privately by Kit.
+
 ## [0.24.2] - 2026-12-28
 
 ### Fixed

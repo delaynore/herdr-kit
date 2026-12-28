@@ -20,6 +20,8 @@ What the owner chose and why. A new decision goes at the end of its section with
 - **A tool of another program lives with that program** (25.12.2026). The Skills tab is for those who have the skill library, so its project ships, installs and removes it; the general build knows nothing about skills. The kit only gives a place in the panel, see [architecture](architecture.md#tabs-of-other-mods).
 - **GitHub tests on Linux and Windows, macOS is tested on the owner's Mac** (28.12.2026). GitHub often has no free Mac, and releases waited for one for over an hour; Linux covers nearly the same code. The two archives for macOS are still built on Macs of GitHub, so a release may still have to wait for them.
 
+- **People choose their shortcuts** (29.12.2026). All agents remain in the list. To protect external installations, Kit can remove only copies it installed and only after confirmation.
+
 ## Window
 
 - **A chat instead of a terminal**, one for both agents, with a "Continue in a terminal" button (23.12.2026).

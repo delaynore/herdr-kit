@@ -25,11 +25,18 @@ export const modesOf = id => accessModes(agentOf(id).modes, T);
 
 /** How it's started in a terminal, and how it goes on there with a session; null: it can't. */
 const NEW = { claude: ["claude"], codex: ["codex", "--no-daemon"] }, AGAIN = { claude: ["claude", "--resume", "{}"], codex: ["codex", "--no-daemon", "resume", "{}"] };
-export const startOf = id => NEW[id] ?? agentOf(id).run ?? [id];
-export const resumeOf = (id, session) => (AGAIN[id] ?? agentOf(id).again)?.map(a => a.replace("{}", session)) ?? null;
+function command(id, words) {
+  const path = agentOf(id).executable;
+  return path && words ? [path, ...words.slice(1)] : words;
+}
+export const startOf = id => command(id, NEW[id] ?? agentOf(id).run ?? [id]);
+export const resumeOf = (id, session) => command(id, AGAIN[id] ?? agentOf(id).again)?.map(a => a.replace("{}", session)) ?? null;
 /** Words for a shell, the way the person's own terminal would run them; it stays open after them. */
 export const inShell = words => nativeWindows ? [shell, "-NoLogo", "-NoExit", "-Command", words] : ["/bin/sh", "-c", `"\${SHELL:-/bin/sh}" -ilc "$1"; exec "\${SHELL:-/bin/sh}" -il`, "sh", words];
-export const loginOf = id => { const l = agentOf(id).login ?? [id]; return inShell(l.map(w => /^[\w./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`).join(" ")); };
+export const shellWords = words => nativeWindows
+  ? "& " + words.map(w => "'" + w.replaceAll("'", "''") + "'").join(" ")
+  : words.map(w => /^[\w./-]+$/.test(w) ? w : "'" + w.replaceAll("'", "'\\''") + "'").join(" ");
+export const loginOf = id => inShell(shellWords(command(id, agentOf(id).login ?? [id])));
 
 /** What the chat can run even before the project command list arrives. */
 export function commandOptions(id) {

@@ -80,7 +80,9 @@ Hold ⌘ or Ctrl, and the digits show beside the threads. All of them can be [ch
 
 ## Agents
 
-Every agent is a program of its own that you install and log in to; the chat shows those it finds. “+” beside them in the model menu installs another one in a terminal.
+Click **+** in the model menu to see all agents. Select an installed agent by name. Use the pin to show or hide its shortcut. Kit remembers this choice.
+
+Choose a missing agent to run its installer in a terminal. Reopen the menu after installation. The × beside a private copy removes it after confirmation. Your chats stay. Older and external installations have no removal button.
 
 | Agent | Checked with its own program |
 | --- | --- |

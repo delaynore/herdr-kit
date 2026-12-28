@@ -40,8 +40,8 @@ impl App {
 }
 
 /// The agents in the order the window lists them.
-fn about() -> Vec<(&'static str, About)> {
-    let two: [(&str, &str, &str, fn() -> Value); 2] = [("claude", "Claude", "curl -fsSL https://claude.ai/install.sh | bash", claude::settings), ("codex", "Codex", "curl -fsSL https://chatgpt.com/codex/install.sh | sh", codex::settings)];
+pub(crate) fn about() -> Vec<(&'static str, About)> {
+    let two: [(&str, &str, &str, fn() -> Value); 2] = [("claude", "Claude", if cfg!(windows) { "npm install -g @anthropic-ai/claude-code" } else { "curl -fsSL https://claude.ai/install.sh | bash" }, claude::settings), ("codex", "Codex", if cfg!(windows) { "npm install -g @openai/codex" } else { "curl -fsSL https://chatgpt.com/codex/install.sh | sh" }, codex::settings)];
     let ours = two.map(|(id, name, install, now)| (id, Box::new(move || json!({"name": name, "install": install, "installed": acp::known::program(id, &["~/.local/bin"]).is_some(), "now": now()})) as About));
     ours.into_iter().chain(acp::known::ROWS.iter().map(|r| (r.id, Box::new(|| r.about()) as About))).collect()
 }
