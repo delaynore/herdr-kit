@@ -370,6 +370,7 @@ export function heir(order, r) {
 }
 
 /** What is left in the window that runs out first; the rest is for the tooltip. */
+export const compactLimits = (width, count) => width < 210 + 142 * count;
 export const visibleLimits = (agents, hidden) => agents.filter(id => !hidden.includes(id));
 export const toggleHidden = (hidden, id) => hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id];
 

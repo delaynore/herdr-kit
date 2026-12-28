@@ -6,7 +6,7 @@ import { Chats } from "./chats.js";
 import { BIN, Engine } from "./engine.js";
 import { Folders } from "./folders.js";
 import { T } from "./lang.js";
-import { captionMode, ago, base, busy, transfers, closable, lastClosed, limitsOf, visibleLimits, nextReset, resetTime, resetWords, lookId, LOOKS, nextUp, step, only } from "./model.js";
+import { captionMode, ago, base, busy, transfers, closable, lastClosed, limitsOf, compactLimits, visibleLimits, nextReset, resetTime, resetWords, lookId, LOOKS, nextUp, step, only } from "./model.js";
 import { toggle as measure } from "./perf.js";
 import { measured, zoom } from "./size.js";
 import { all as sides, end as endSide, seen, typing } from "./side.js";
@@ -350,7 +350,7 @@ export class Foot {
   render(t, cx) {
     this.schedule(cx);
     const now = Date.now();
-    const ids = this.shown(), narrow = this.narrow, compact = narrow && ids.length > 2;
+    const ids = this.shown(), narrow = compactLimits(this.width, ids.length), compact = narrow && ids.length > 2;
     const item = id => {
       const l = limitsOf(this.data?.[id]);
       const about = [nameOf(id), ...l.all.map(w => T`${w.name}: ${Math.max(0, Math.round(100 - w.percent))}% left${resetWords(resetTime(w.resets), now).near && T`, resets ${resetWords(resetTime(w.resets), now).near}`}`)];
@@ -360,9 +360,8 @@ export class Foot {
       return h_flex().id(`limit-${id}`).flex_none().gap(compact ? 2 : 5).items_center().tooltip(about.join("\n"))
         .child(programIcon(t, { agent: id }, 13)).when(!narrow, el => el.child(nameOf(id))).child(div().text_color(color).child(l.left === null ? "–" : `${l.left}%`));
     };
-    const threshold = 210 + 142 * ids.length;
     return measured(h_flex().id("kit-foot").size_full().px(narrow ? 4 : 8).items_center(),
-      ({ w }, cx) => { if (this.narrow !== (w < threshold)) { this.narrow = w < threshold; cx.notify(); } })
+      ({ w }, cx) => { this.width = w; if (compactLimits(w, ids.length) !== narrow) cx.notify(); })
       .border_t(1).border_color(t.border).text_size(12).text_color(t.dim)
       .child(h_flex().id("kit-limits").min_w(0).overflow_x_scroll().h(26).px(narrow ? 2 : 8).gap(compact ? 4 : narrow ? 6 : 11).text_size(compact ? 10 : 12).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => { if (ids.length) { store.openLimits(); this.refresh(cx); } else store.openLimitSettings(); })

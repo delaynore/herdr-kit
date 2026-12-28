@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { feedMenu, transfers, captionMode, ago, heir, step, badges, busy, buildProjects, checkouts, buildThreads, limitsOf, visibleLimits, toggleHidden, nextReset, resetWords, weekOf, matches, folderRows, guestsOf, near, sessionOf, unfolded, neat, only, whereOf, base, sections, turned, usedOf, hueOf, lively, LOOK, LOOKS, lookId, loudest, nextUp, saying, tally, UNREAD } from "../herdr/mods/kit/model.js";
+import { compactLimits, feedMenu, transfers, captionMode, ago, heir, step, badges, busy, buildProjects, checkouts, buildThreads, limitsOf, visibleLimits, toggleHidden, nextReset, resetWords, weekOf, matches, folderRows, guestsOf, near, sessionOf, unfolded, neat, only, whereOf, base, sections, turned, usedOf, hueOf, lively, LOOK, LOOKS, lookId, loudest, nextUp, saying, tally, UNREAD } from "../herdr/mods/kit/model.js";
 test("limit visibility survives missing agents and controls reset timers", () => {
   const agents = ["claude", "codex", "antigravity"];
   const hidden = toggleHidden(["claude"], "codex");
@@ -319,4 +319,9 @@ test("a handoff needs a quiet source, tasks can start during a turn but never be
   for (const change of [{ blank: true }, { parent: "p", status: "blocked" }, { elsewhere: "cli" }, { kind: "shell" }, { kind: "agent", session: null }]) expect(transfers({ ...r, ...change })).toEqual([]);
   for (const key of ["kit-1", "s1", "s0"]) expect(matches(r, key)).toBe(true);
   expect(matches(r, "s2")).toBe(false);
+});
+
+test("the bar adapts when the selection changes without a resize", () => {
+  expect(compactLimits(550, 2)).toBe(false);
+  expect(compactLimits(550, 3)).toBe(true);
 });

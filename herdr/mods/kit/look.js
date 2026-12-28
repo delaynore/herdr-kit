@@ -47,7 +47,7 @@ const PARTS = [
 const MIN = 0.85, MAX = 1.3, STEP = 0.05;
 
 export class Look {
-  constructor(cx) { this.focus = cx.focus_handle(); this.focus.focus(); this.engine = new Engine(cx, ["catalog"], () => {}); this.tab = known().tab ?? props()?.tab ?? "list"; known().tab = null; this.speech = null; this.trouble = null; if (this.tab === "speech") this.speak(cx); }
+  constructor(cx) { this.focus = cx.focus_handle(); this.focus.focus(); this.engine = new Engine(cx, ["catalog"], () => {}); this.tab = props()?.tab ?? known().tab ?? "list"; known().tab = null; this.speech = null; this.trouble = null; if (this.tab === "speech") this.speak(cx); }
   render(t) {
     const tabs = h_flex().flex_none().gap(2).px(10).pt(9).children([["list", T("List")], ["fonts", T("Fonts")], ["speech", T("Language")], ["limits", T("Limits")]].map(([id, name]) => h_flex().id(`kit-look-tab-${id}`).h(26).px(10).items_center().rounded(7).cursor_pointer().font_medium()
       .text_color(this.tab === id ? t.foreground : t.dim).when(this.tab === id, el => el.bg(t.selected)).hover(s => s.text_color(t.foreground)).on_click((_e, cx) => { this.tab = id; if (id === "speech" && !this.speech) this.speak(cx); cx.notify(); }).child(name)))
