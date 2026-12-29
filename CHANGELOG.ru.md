@@ -11,6 +11,8 @@
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-29
+
 ### Добавлено
 
 - В форматированном виде команд видна папка запуска, которую передал Codex.
@@ -358,7 +360,8 @@
 
 Тексты окна – на русском.
 
-[Unreleased]: https://github.com/KirillSachkov/herdr-kit/compare/v0.24.2...HEAD
+[Unreleased]: https://github.com/delaynore/herdr-kit/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/delaynore/herdr-kit/releases/tag/v0.25.0
 [0.24.2]: https://github.com/KirillSachkov/herdr-kit/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/KirillSachkov/herdr-kit/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/KirillSachkov/herdr-kit/compare/v0.23.3...v0.24.0
