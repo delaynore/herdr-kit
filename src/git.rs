@@ -28,6 +28,10 @@ async fn git(root: &Path, args: &[&str]) -> Result<String> {
     raw(root, args, &[0], WAIT).await
 }
 
+pub async fn git_dir(dir: &Path) -> Result<std::path::PathBuf> {
+    Ok(git(dir, &["rev-parse", "--absolute-git-dir"]).await?.trim_end().into())
+}
+
 pub async fn top(dir: &Path) -> Option<String> {
     git(dir, &["rev-parse", "--show-toplevel"]).await.ok().map(|s| s.trim().to_owned())
 }
@@ -94,12 +98,17 @@ fn trees(s: &str) -> Vec<Value> {
         .collect()
 }
 
+pub async fn current_branch(root: &Path) -> Result<Option<String>> {
+    let name = git(root, &["branch", "--show-current"]).await?;
+    Ok(Some(name.trim().to_owned()).filter(|b| !b.is_empty()))
+}
+
 /// Checkouts of a repository, the branch of this one, and all branches, the last used first.
 pub async fn checkouts(root: &Path) -> Result<Value> {
     let recent = ["for-each-ref", "--sort=-committerdate", "--count=300", "--format=%(refname:short)", "refs/heads"];
-    let (list, branch, all) = tokio::join!(git(root, &["worktree", "list", "--porcelain"]), git(root, &["branch", "--show-current"]), git(root, &recent));
+    let (list, branch, all) = tokio::join!(git(root, &["worktree", "list", "--porcelain"]), current_branch(root), git(root, &recent));
     let all = all.unwrap_or_default();
-    Ok(json!({"trees": trees(&list?), "branch": branch.ok().map(|b| b.trim().to_owned()).filter(|b| !b.is_empty()), "branches": all.lines().collect::<Vec<_>>()}))
+    Ok(json!({"trees": trees(&list?), "branch": branch.ok().flatten(), "branches": all.lines().collect::<Vec<_>>()}))
 }
 
 /// A short Latin name out of a message, for a branch and a folder.

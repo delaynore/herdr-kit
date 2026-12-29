@@ -34,6 +34,7 @@ import { Picker } from "./picker.js";
 import { FADE, GLIDE, MOVE, Motion, pill } from "./motion.js";
 import { changes, drop, output, Turn } from "./turn.js";
 import { icon, iconButton, line, linked, mark, pictures, relinked, shown, programIcon, spinner } from "./ui.js";
+import { refreshBranch } from "./branch.js";
 import { folderOf, startOf, there, where } from "./where.js";
 import { going, tray } from "./work.js";
 
@@ -236,7 +237,7 @@ export class Chat {
     if (this.next === id) this.next = null;
     const p = this.now;
     this.landed = true;
-    if (p) { p.slow = !p.ready; if (id !== "new") { this.settle(p); this.prepare(p); } }
+    if (p) { p.slow = !p.ready; if (id !== "new") { this.engine.follow(`head:${p.cwd}`); this.settle(p); this.prepare(p); } }
   }
   /** The panel beside the thread opens at once: what it shows first is read before, once the thread stands. */
   prepare(p) {
@@ -248,7 +249,9 @@ export class Chat {
       } catch { /* The panel reads it itself and says what is wrong. */ }
     });
   }
-  branch(p) { return this.engine.call("git.trees", { root: p.cwd }).then(r => { p.branch = r.branch; }, () => {}); }
+  branch(p) {
+    return refreshBranch(p, this.engine, () => { if (p === this.now) this.cx.notify(); });
+  }
   forget(p) {
     this.pages.delete(p.id); this.pages.set(p.id, p);
     for (const [id, old] of this.pages) {
@@ -261,7 +264,10 @@ export class Chat {
   unfollow(id) { this.engine.call("unsub", { topic: `chat:${id}` }).catch(() => {}); }
   /** A chat off screen isn't followed: the list tells when it finishes or asks. */
   leave() {
-    if (this.at && this.at !== "new") this.unfollow(this.at);
+    if (this.at && this.at !== "new") {
+      this.unfollow(this.at);
+      if (this.now) this.engine.leave(`head:${this.now.cwd}`);
+    }
     this.rail.close(); this.jumping = null;
     if (this.now?.ready && !this.now.stick && !this.now.lift) this.remember(this.now);
     if (this.now) { this.now.loading = this.now.pageKey = null; this.now.selections?.clear(); }
@@ -269,6 +275,11 @@ export class Chat {
   }
 
   hear(topic, d) {
+    // The subscription reply also covers changes during opening or a lost connection.
+    if (topic.startsWith("head:")) {
+      if (this.now && this.at !== "new" && topic.slice(5) === this.now.cwd) this.branch(this.now);
+      return false;
+    }
     // Lists of all threads come whenever any agent anywhere does something. On screen here is only whether this one is open elsewhere, and the names of projects.
     if (topic === "sessions") { const was = this.elsewhere(); this.sessions = d; this.folders.learn(d); return this.at === "new" || this.elsewhere() !== was; }
     else if (topic === "catalog") { this.catalog = this.picker.catalog = d ?? {}; this.learned?.clear(); }
@@ -282,8 +293,6 @@ export class Chat {
         // One the engine has forgotten is made again from what it was.
         if (this.at && this.at !== "new" && !this.chats.list.some(c => c.id === this.at)) this.want = null;
         else if (this.now && this.at !== "new") this.engine.call("chat.open", { chat: this.at, limit: PAGE }).catch(e => { this.failed = e; });
-        // The question about it may have gone with the old link.
-        if (this.now && this.at !== "new" && this.now.branch === undefined) this.branch(this.now);
       }
       return this.ofKids() || back || this.at === "new" && shown;
     } else if (topic.startsWith("chat:")) {
@@ -933,7 +942,7 @@ export class Chat {
     q.from = { at: Date.now(), rise: this.fresh.rise(this.height) };
     store.openChat({ chat: r.chat, agent, cwd: r.cwd, project: r.project, title });
     this.want = store.opened().at; this.await(null); this.at = r.chat;
-    this.branch(q);
+    this.engine.follow(`head:${q.cwd}`);
   }
   /** `of`: the child that asks, if it isn't this thread; `list`: comments said with it; `back`: puts back what was said, if it doesn't get there. */
   answer(cx, p, { ask, of }, a, list = [], back = () => {}) {
