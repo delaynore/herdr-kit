@@ -16,6 +16,17 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 - Chat settings now let you format tool arguments and results.
 
 - Page view now shows Markdown front matter as a compact block even with Windows line endings. Descriptions no longer look like headings.
+- Update settings stay in place when you switch channels. Slow saves show a message in the header.
+
+- Kit updates now separates Overview, Settings and History. Progress bars show the current stage during installation.
+
+- Restore the Claude Code and Codex limit switches even when Kit cannot find their CLIs.
+
+- The bottom bar spans the window. Choose which agents to show on the **Limits** tab.
+
+- On Windows, the agent name and **Manual** label share one line.
+
+- Use **+** in the model menu to choose any installed agent, customize shortcuts and confirm removal of copies installed privately by Kit.
 
 ## [0.24.2] - 2026-12-28
 

@@ -53,7 +53,7 @@ pub const ANTIGRAVITY: &str = "antigravity";
 pub const ROWS: &[Row] = &[
     Row { id: "opencode", name: "OpenCode", bin: "opencode", env: &[("OPENCODE_CLIENT", "acp"), ("OPENCODE_ENABLE_QUESTION_TOOL", "false")], dirs: &["~/.opencode/bin"], from: "1.18.31",
         modes: &[ruled("ask", "build"), ruled("edits", "build"), way("plan", "plan"), way("full", "build")],
-        login: &["auth", "login"], again: &["--session", "{}"], install: "curl -fsSL https://opencode.ai/install | bash", site: "https://opencode.ai", ..BARE },
+        login: &["auth", "login"], again: &["--session", "{}"], install: if cfg!(windows) { "npm install -g opencode-ai" } else { "curl -fsSL https://opencode.ai/install | bash" }, site: "https://opencode.ai", ..BARE },
     Row { id: "kimi", name: "Kimi", bin: "kimi", env: &[("KIMI_CODE_NO_AUTO_UPDATE", "1")], dirs: &["~/.kimi-code/bin"], from: "2.5.0",
         modes: &[way("ask", "default"), way("edits", "default"), way("plan", "plan"), way("full", "yolo")],
         login: &["login"], again: &["--session", "{}"], install: "curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash", site: "https://code.kimi.com", ..BARE },
@@ -73,7 +73,7 @@ pub const ROWS: &[Row] = &[
         login: &["login"], again: &["--conversation", "{}"], install: if cfg!(windows) { "Invoke-RestMethod https://antigravity.google/cli/install.ps1 | Invoke-Expression" } else { "curl -fsSL https://antigravity.google/cli/install.sh | bash" }, site: "https://antigravity.google", ..BARE },
     Row { id: "copilot", name: "Copilot", bin: "copilot", args: &["--acp"], unset: &["COPILOT_ALLOW_ALL", "COPILOT_ASSISTED_APPROVAL"], from: "1.0.88",
         modes: &[with("ask", AGENT, "allow_all", "off"), with("edits", AGENT, "allow_all", "off"), with("plan", PLAN, "allow_all", "off"), with("full", AGENT, "allow_all", "on")],
-        login: &["login"], again: &["--resume={}"], install: "curl -fsSL https://gh.io/copilot-install | bash", site: "https://github.com/features/copilot/cli", ..BARE },
+        login: &["login"], again: &["--resume={}"], install: if cfg!(windows) { "npm install -g @github/copilot" } else { "curl -fsSL https://gh.io/copilot-install | bash" }, site: "https://github.com/features/copilot/cli", ..BARE },
     Row { id: "cursor", name: "Cursor", bin: "cursor-agent", args: &["--disable-auto-update", "acp"],
         modes: &[way("ask", "agent"), way("edits", "agent"), way("plan", "plan"), way("full", "agent")],
         login: &["login"], again: &["--resume", "{}"], install: "curl https://cursor.com/install -fsS | bash", site: "https://cursor.com/cli", ..BARE },
@@ -117,11 +117,12 @@ impl Row {
             _ => json!({"id": w.id}),
         };
         let run = |l: &[&str]| -> Value { std::iter::once(self.bin).chain(l.iter().copied()).collect::<Vec<_>>().into() };
-        json!({"name": self.name, "installed": self.program().is_some(), "modes": self.modes.iter().map(word).collect::<Vec<_>>(), "login": run(self.login), "run": run(&[]), "again": if self.again.is_empty() { Value::Null } else { run(self.again) }, "install": self.install, "site": self.site, "acp": true, "compact": !self.compact.is_empty()})
+        json!({"name": self.name, "installed": self.program().is_some(), "modes": self.modes.iter().map(word).collect::<Vec<_>>(), "login": run(self.login), "run": run(&[]), "again": if self.again.is_empty() { Value::Null } else { run(self.again) }, "install": self.install, "manual": cfg!(windows) && self.install.starts_with("curl "), "site": self.site, "acp": true, "compact": !self.compact.is_empty()})
     }
 }
 /// A program where its installer puts it in the home folder, on the PATH, or in an app. The first place wins: installers put it before all others for the person's shell, and an older copy may be on the PATH this was started with.
 pub fn program(bin: &str, dirs: &[&str]) -> Option<PathBuf> {
+    if let Some((_, path)) = crate::managed::installed(bin) { return Some(path) }
     let path = std::env::var_os("PATH").unwrap_or_default();
     let (own, apps): (Vec<&str>, Vec<&str>) = dirs.iter().partition(|d| d.starts_with("~/"));
     #[cfg(windows)]
@@ -145,7 +146,7 @@ pub fn program(bin: &str, dirs: &[&str]) -> Option<PathBuf> {
     own.iter().map(|d| crate::home().join(&d[2..])).chain(std::env::split_paths(&path)).chain(apps.iter().map(PathBuf::from)).map(|d| d.join(bin)).find(|p| runs(p))
 }
 #[cfg(unix)]
-fn runs(p: &Path) -> bool {
+pub(crate) fn runs(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }

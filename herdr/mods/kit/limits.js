@@ -27,7 +27,7 @@ export const alarm = (t, left, calm) => left <= 10 ? t.blocked : left <= 25 ? t.
 export class Limits {
   constructor(cx) {
     this.days = weekOf(Date.now());
-    this.engine = new Engine(cx, ["usage"], (_, data) => { this.data = data; });
+    this.engine = new Engine(cx, ["catalog", "usage"], (topic, data) => { if (topic === "usage") this.data = data; });
   }
   count(cx) {
     this.asked = true;
@@ -63,20 +63,13 @@ export class Limits {
     const now = Date.now(), auto = store.autoLimits(), line = () => div().h(1).flex_none().bg(t.border);
     const agents = limitAgents(this.data);
     const shown = visibleLimits(agents, store.hiddenLimits());
-    const choice = id => {
-      const on = shown.includes(id);
-      return h_flex().id("show-limit-" + id).items_center().gap(4).px(5).h(24).rounded(5)
-        .cursor_pointer().hover(s => s.bg(t.hover)).text_color(on ? t.foreground : t.dim)
-        .on_click((_e, cx) => { store.toggleLimitAgent(id); cx.notify(); })
-        .child(div().size(14).rounded(4).border_1().border_color(t.border).when(on, el => el.child(icon("check", 12))))
-        .child(nameOf(id));
-    };
-    return v_flex().w_full().p(14).gap(14).rounded(10).bg(t.popover).text_color(t.dim).text_size(12)
+    return v_flex().id("kit-limit-scroll").w_full().max_h(520).overflow_y_scroll().p(14).gap(14).rounded(10).bg(t.popover).text_color(t.dim).text_size(12)
       .child(h_flex().h(20).mb(-2).flex_none().items_center().gap(7)
         .child(div().text_size(13).font_semibold().text_color(t.foreground).child(T("Left")))
         .child(div().flex_1())
+        .child(iconButton(t, "kit-limits-options", "sliders", T("Limit settings"), () => { store.dismiss(); store.openLimitSettings(); }))
         .child(this.busy ? h_flex().size(24).items_center().justify_center().child(spinner(13)) : iconButton(t, "kit-limits-refresh", "reload", this.data?.at ? T`Refresh. Updated: ${ago(this.data.at, now)}` : T("Refresh"), (_e, cx) => { this.refresh(cx); cx.notify(); }, 13)))
-      .child(h_flex().h(24).flex_none().items_center().justify_between().children(agents.map(choice)))
+      .when(!shown.length, el => el.child(div().child(agents.length ? T("No limits selected") : T("No supported agents installed"))))
       .children(shown.flatMap(id => [this.plan(t, id, now), line()]))
       .child(h_flex().flex_none().items_center().gap(10).child(div().flex_1().min_w(0).child(T("At 0%, refresh when the limit resets")))
         .child(toggle(t, "kit-auto-limits", auto, T("At 0%, refresh when the limit resets"), () => store.toggleLimits())));

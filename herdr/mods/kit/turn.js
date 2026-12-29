@@ -2,7 +2,7 @@
 // A view of its own, so a word that comes redraws this turn and not the whole conversation.
 import { div, View } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar } from "gpui-base";
-import { formatTool } from "./tool-format.js";
+import { formatTool, powerShellScript } from "./tool-format.js";
 import { theme } from "herdr";
 import { action } from "./comments.js";
 import { chip } from "./composer.js";
@@ -248,7 +248,7 @@ export class Turn extends View {
     if (!header || header.length === 1) return v_flex().w_full().gap(1).children(g.flatMap(step));
     const state = runInfo(header), current = state.running ?? (live ? header.at(-1) : null);
     const label = state.label, count = Tn(header.length, "{} step", "{} steps");
-    const title = current ? stepTitle(current) : label;
+    const title = current ? displayTitle(current) : label;
     const toggle = h_flex().id(`kit-${y.id}`).h(26).ml(-6).px(6).flex_1().min_w(0).gap(7).items_center().rounded(7)
       .cursor_pointer().text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
       .tooltip(current?.tool?.title || label).on_click((_e, cx) => { this.unfold(p, y.id, true); cx.notify(); })
@@ -274,9 +274,9 @@ export class Turn extends View {
     if (i.kind === "think") return [this.quiet(t, `kit-step-${i.id}`, "think", T("Thinking"), null, flip), this.motion.fold(i.id, open, () => div().pl(21).pb(6).text_color(t.muted).child(prose(t, `kit-think-${i.id}`, i.text, url => this.chat.go(p, url), this.chat.wide - 21).text_size(13).line_height("20px").text_color(t.muted)))].filter(Boolean);
     const x = i.tool, bad = x.st === "error", sum = k => (x.files ?? []).reduce((n, f) => n + f[k], 0), add = sum("add"), del = sum("del");
     // Reading has nothing to unfold: the file itself is more use.
-    const read = x.icon === "file" && x.path && !bad, label = stepTitle(i);
+    const read = x.icon === "file" && x.path && !bad, label = displayTitle(i);
     return [this.born(p, i.id, this.quiet(t, `kit-step-${i.id}`, GLYPH[x.icon] ?? "tool", label, [
-      label !== x.title && div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(only(x.title)),
+      label !== x.title && !(store.formattedTools() && x.icon === "terminal" && powerShellScript(x.detail || x.title) !== (x.detail || x.title)) && div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(only(x.title)),
       add > 0 && div().flex_none().text_size(12).text_color(t.ansi2).child(`+${add}`), del > 0 && div().flex_none().text_size(12).text_color(t.ansi1).child(`−${del}`),
       x.now && x.st === "run" && div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(only(x.now)),
       x.back && div().flex_none().text_size(12).text_color(t.dim).child(T("in the background")),
@@ -299,7 +299,7 @@ export class Turn extends View {
         .child(Scrollbar.vertical(id).absolute().inset_0());
     };
     const section = (key, title, label, raw, timeout) => {
-      const shown = formatted ? formatTool(raw, timeout) : raw, id = `kit-copy-${key}-${i.id}`;
+      const shown = formatted ? formatTool(key === "cmd" ? powerShellScript(raw) : raw, timeout) : raw, id = `kit-copy-${key}-${i.id}`;
       const buttons = toolCopies(t, id, formatted ? T("Copy") : label, raw, shown);
       const body = output(t, shown, Infinity);
       return [
@@ -326,4 +326,11 @@ export class Turn extends View {
       .children([f.add > 0 && div().flex_none().text_color(t.ansi2).child(`+${f.add}`), f.del > 0 && div().flex_none().text_color(t.ansi1).child(`−${f.del}`)].filter(Boolean))),
       x.files.length > shown.length && h_flex().id(`kit-edited-more-${x.id}`).h(27).px(9).items_center().rounded(8).cursor_pointer().text_size(12.5).text_color(t.dim).hover(s => s.bg(t.hover)).on_click((_e, cx) => { p.open.add(key); cx.notify(); }).child(T`${x.files.length - shown.length} more`)].filter(Boolean));
   }
+}
+
+function displayTitle(i) {
+  const x = i.tool, title = stepTitle(i);
+  if (!store.formattedTools() || x?.icon !== "terminal") return title;
+  const raw = x.detail || x.title, script = powerShellScript(raw);
+  return script === raw ? title : script.split("\n", 1)[0];
 }

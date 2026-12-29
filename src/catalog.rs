@@ -20,6 +20,11 @@ impl Catalog {
         let mut c = self.known.lock().unwrap().clone();
         for (n, (a, about)) in self.about.iter().enumerate() {
             for (k, v) in about().as_object().into_iter().flatten() { c[a][k] = v.clone(); }
+            let bin = crate::acp::known::row(a).map_or(*a, |r| r.bin);
+            if let Some((receipt, path)) = crate::managed::installed(bin) {
+                c[a]["receipt"] = receipt.into();
+                c[a]["executable"] = crate::display_path(&path).into();
+            }
             // The order the window lists them in.
             c[a]["n"] = n.into();
         }

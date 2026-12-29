@@ -21,6 +21,7 @@ mod kin;
 #[path="kin_windows.rs"] mod kin;
 mod kit;
 mod export;
+mod managed;
 mod mobile;
 mod office;
 mod proc;
@@ -208,6 +209,7 @@ fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         Some("is-dir") => {anyhow::ensure!(std::env::args_os().nth(2).is_some_and(|p| PathBuf::from(p).is_dir()),"missing directory");Ok(())}
         Some("ensure") => ensure(),
+        Some("agent-install" | "agent-remove") => managed::cli(std::env::args().skip(1).collect()),
         Some("mobile") => mobile::cli(std::env::args().skip(2).collect()),
         Some("update") => update::cli(std::env::args().skip(2).collect()),
         Some("stop") => {

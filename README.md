@@ -80,7 +80,9 @@ Hold ⌘ or Ctrl, and the digits show beside the threads. All of them can be [ch
 
 ## Agents
 
-Every agent is a program of its own that you install and log in to; the chat shows those it finds. “+” beside them in the model menu installs another one in a terminal.
+Click **+** in the model menu to see all agents. Select an installed agent by name. Use the pin to show or hide its shortcut. Kit remembers this choice.
+
+Choose a missing agent to run its installer in a terminal. Reopen the menu after installation. On Windows, install agents marked **Manual** yourself. Hover over the row to see the website address. The × beside a private copy removes it after confirmation. Your chats stay. Older and external installations have no removal button.
 
 | Agent | Checked with its own program |
 | --- | --- |
@@ -97,7 +99,7 @@ They all get the same chat: models and effort, access rights, permission cards w
 - Editing an earlier message starts a new session that is told what was said before. Only Claude Code and Codex go back in their own.
 - Gemini doesn't open a session by its number in a terminal.
 - Gemini runs with the project folder trusted, so it also reads the project's own Gemini settings.
-- Click **Left** to see what is left of the Claude Code and Codex limits and when they reset; hover over the time for the date. Codex also shows how many resets you have: press the button and confirm to use one. If the answer is lost, trying again won't use up a second one. Claude's resets are seen and used only on [claude.ai](https://support.claude.com/en/articles/17007452-limit-resets), the button opens that page. Each bar shows one of the last seven days, including today. Hover for the token count from local session logs, including cached input. You can turn on automatic refresh at 0%. While the sidebar is open, Herdr checks the balance after the scheduled reset.
+- Open **Limits** with the sliders on the bottom bar. Choose which agents to show independently of model shortcuts. Claude Code and Codex always appear in limit settings. If a CLI cannot start, local token history remains available but balances cannot refresh. Antigravity appears when installed or when usage data exists. Click the balance to see details and reset times; hover over the time for the date. Codex also shows how many resets you have: press the button and confirm to use one. If the answer is lost, trying again won't use up a second one. Claude's resets are seen and used only on [claude.ai](https://support.claude.com/en/articles/17007452-limit-resets), the button opens that page. Each bar shows one of the last seven days, including today. Hover for the token count from local session logs, including cached input. You can turn on automatic refresh at 0%. Herdr checks the balance after the scheduled reset.
 
 ## What it touches
 
@@ -106,7 +108,7 @@ They all get the same chat: models and effort, access rights, permission cards w
 - The desktop app needs no Kit account or remote server and sends no telemetry. Agents use your own programs and settings. The engine listens on `127.0.0.1` only and asks for a token. With QR pairing the desktop and phone encrypt chat data. Use a VPS you trust because it supplies the web app.
 - A new chat takes its rights from the settings of the agent. Look at the rights under the field before you send: with full access an agent runs commands without asking.
 
-To remove it: `~/.local/bin/herdr-kitd remove`. The list of threads stays for another time, `remove --all` forgets it too. Your sessions stay with the agents.
+To remove it: `~/.local/bin/herdr-kitd remove`. The list of threads stays for another time, `remove --all` forgets it too. Your sessions stay with the agents. Private agent copies stay installed even with `--all`.
 
 ## Good to know
 

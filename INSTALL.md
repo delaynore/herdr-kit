@@ -47,7 +47,7 @@ An exact version, an older one too: `| sh -s -- --version 0.1.0`.
 ~/.local/bin/herdr-kitd remove --all    # forgets it too
 ```
 
-Ask which one the user means. Herdr's own `shared.json` keeps a few view settings of the kit, they do nothing without it. `--all` also deletes what was said in chats of agents other than Claude Code and Codex as herdr-kit kept it; the sessions of the agents themselves stay with them.
+Ask which one the user means. Herdr's own `shared.json` keeps a few view settings of the kit, they do nothing without it. `--all` also deletes what was said in chats of agents other than Claude Code and Codex as herdr-kit kept it; the sessions of the agents themselves stay with them. Private agent copies stay installed even with `--all`.
 
 ## When something is wrong
 
@@ -62,7 +62,9 @@ Ask which one the user means. Herdr's own `shared.json` keeps a few view setting
 
 ## Kit updates
 
-Click ↑ next to Settings in the Kit sidebar. The default is a stable release check every six hours. Manual disables polling for releases. Check now still checks stable releases. Pre-releases includes stable and preview tags. Main follows the builds of main, which are published by hand between the releases. A custom source must publish the same packages through its release.yml workflow with tags like `build-BRANCH-COMMIT` (full commit hash). Only trust a repository whose code you would run. Branch names here use letters, digits, dots, underscores or hyphens.
+Click ↑ beside Settings on the bottom bar. **Overview** shows the installed version, channel, last check and available update. During installation, the first bar tracks the download and the second tracks verification and installation. A moving bar marks the active stage. A full bar marks a completed stage. **History** lists previous installations and offers rollback when a backup exists.
+
+Use **Settings** to choose the channel, check interval, notifications and background downloads. The default is a stable release check every six hours. Manual disables polling for releases. Check now still checks stable releases. Pre-releases includes stable and preview tags. Main follows the builds of main, which are published by hand between the releases. A custom source must publish the same packages through its release.yml workflow with tags like `build-BRANCH-COMMIT` (full commit hash). Only trust a repository whose code you would run. Branch names here use letters, digits, dots, underscores or hyphens.
 
 While Kit is open, it checks the schedule every 15 minutes. A notification appears once per build. Skip hides it, or defer it for a day. Background downloads are optional. Confirm Install to verify and apply the displayed build. When idle schedules that exact build for the next idle check, even after reopening Kit. Cancel it in the same window. Switching channels cancels the pending build. Going back from main to Releases can install an older version.
 

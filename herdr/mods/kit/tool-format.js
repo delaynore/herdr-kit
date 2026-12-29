@@ -35,3 +35,21 @@ export function formatTool(raw, timeout) {
     return lines.join("\n");
   } catch { return raw; }
 }
+
+// Codex shows the executable and a shell-quoted script. Decode only a
+// complete, single argument. Never interpret escapes inside PowerShell.
+export function powerShellScript(raw) {
+  const match = /^(?:"(?:[^"]*[\\/])?(?:pwsh|powershell)(?:\.exe)?"|(?:[^\s"]*[\\/])?(?:pwsh|powershell)(?:\.exe)?)\s+(?:-(?:NoLogo|NoProfile|NonInteractive)\s+)*-(?:Command|c)\s+(.+)$/is.exec(raw);
+  if (!match) return raw;
+  const arg = match[1];
+  let script = "", quote = "";
+  for (let i = 0; i < arg.length; i++) {
+    const c = arg[i];
+    if (c === quote) quote = "";
+    else if (!quote && (c === "'" || c === '"')) quote = c;
+    else if (quote !== "'" && c === "\\" && /["\\$`']/.test(arg[i + 1])) script += arg[++i];
+    else if (!quote && /\s/.test(c)) return raw;
+    else script += c;
+  }
+  return quote || !script ? raw : script;
+}

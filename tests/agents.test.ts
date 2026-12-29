@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { absent, here, inShell, loginOf, modesOf, other, ready, resumeOf, startOf } from "../herdr/mods/kit/agents.js";
+import { absent, limitAgents, limitOptions, here, inShell, loginOf, modesOf, nameOf, other, ready, resumeOf, startOf } from "../herdr/mods/kit/agents.js";
 import { known } from "../herdr/mods/kit/known.js";
 const row = (name: string, n: number, more = {}) => ({ name, n, installed: true, acp: true, modes: [{ id: "ask" }, { id: "full" }], run: [name.toLowerCase()], again: null, ...more });
 beforeEach(() => known().topics.set("catalog", {
@@ -31,4 +31,18 @@ test("a terminal gets the words of the agent, and none where it can't go on", ()
   expect(resumeOf("dsh", "x")).toBeNull();
   expect(startOf("codex")[0]).toBe("codex");
   expect(loginOf("opencode")).toEqual(inShell("opencode auth login"));
+});
+
+test("a missing CLI does not remove Claude or Codex from limit settings", () => {
+  known().topics.get("catalog").claude.installed = false;
+  expect(limitAgents()).toEqual(["claude", "codex"]);
+  expect(limitOptions()).toEqual(["claude", "codex", "opencode", "dsh", "copilot"]);
+  expect(here().map(a => a.id)).not.toContain("claude");
+});
+
+test("Antigravity joins the built-in limits when installed or reporting usage", () => {
+  expect(limitAgents({ antigravity: { windows: [] } })).toEqual(["claude", "codex", "antigravity"]);
+  known().topics.get("catalog").antigravity = row("Antigravity", 6);
+  expect(limitAgents()).toEqual(["claude", "codex", "antigravity"]);
+  expect(limitOptions().filter(id => id === "antigravity")).toHaveLength(1);
 });

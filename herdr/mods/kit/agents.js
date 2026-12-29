@@ -8,7 +8,9 @@ const FIRST = { claude: { name: "Claude", installed: true, n: 0 }, codex: { name
 /** { id: { name, installed, n, models?, now?, modes?, run?, again?, login?, install?, site?, acp? } } */
 export const catalog = () => known().topics.get("catalog") ?? FIRST;
 export const agentOf = id => ({ ...FIRST[id], ...catalog()[id] });
-export const limitAgents = data => ["claude", "codex", ...(data?.antigravity || agentOf("antigravity").installed ? ["antigravity"] : [])];
+// Claude and Codex have local token history even when their CLI cannot start.
+export const limitAgents = (data = known().topics.get("usage")) => ["claude", "codex", ...(data?.antigravity || agentOf("antigravity").installed ? ["antigravity"] : [])];
+export const limitOptions = () => [...new Set([...limitAgents(), ...here().map(a => a.id)])];
 export const tokenHistory = id => id === "claude" || id === "codex";
 export const nameOf = id => agentOf(id).name ?? id ?? "";
 const listed = on => Object.entries({ ...FIRST, ...catalog() }).map(([id, a]) => ({ id, ...FIRST[id], ...a })).filter(a => a.name && Boolean(a.installed) === on).sort((a, b) => a.n - b.n);
@@ -25,11 +27,18 @@ export const modesOf = id => accessModes(agentOf(id).modes, T);
 
 /** How it's started in a terminal, and how it goes on there with a session; null: it can't. */
 const NEW = { claude: ["claude"], codex: ["codex", "--no-daemon"] }, AGAIN = { claude: ["claude", "--resume", "{}"], codex: ["codex", "--no-daemon", "resume", "{}"] };
-export const startOf = id => NEW[id] ?? agentOf(id).run ?? [id];
-export const resumeOf = (id, session) => (AGAIN[id] ?? agentOf(id).again)?.map(a => a.replace("{}", session)) ?? null;
+function command(id, words) {
+  const path = agentOf(id).executable;
+  return path && words ? [path, ...words.slice(1)] : words;
+}
+export const startOf = id => command(id, NEW[id] ?? agentOf(id).run ?? [id]);
+export const resumeOf = (id, session) => command(id, AGAIN[id] ?? agentOf(id).again)?.map(a => a.replace("{}", session)) ?? null;
 /** Words for a shell, the way the person's own terminal would run them; it stays open after them. */
 export const inShell = words => nativeWindows ? [shell, "-NoLogo", "-NoExit", "-Command", words] : ["/bin/sh", "-c", `"\${SHELL:-/bin/sh}" -ilc "$1"; exec "\${SHELL:-/bin/sh}" -il`, "sh", words];
-export const loginOf = id => { const l = agentOf(id).login ?? [id]; return inShell(l.map(w => /^[\w./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`).join(" ")); };
+export const shellWords = words => nativeWindows
+  ? "& " + words.map(w => "'" + w.replaceAll("'", "''") + "'").join(" ")
+  : words.map(w => /^[\w./-]+$/.test(w) ? w : "'" + w.replaceAll("'", "'\\''") + "'").join(" ");
+export const loginOf = id => inShell(shellWords(command(id, agentOf(id).login ?? [id])));
 
 /** What the chat can run even before the project command list arrives. */
 export function commandOptions(id) {

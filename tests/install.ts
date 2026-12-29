@@ -36,6 +36,16 @@ try {
   ok(!r.code && r.all.includes("is installed"), "it installs", r.all);
   ok(kitd("--version").stdout.toString().startsWith("herdr-kitd "), "the engine runs");
   ok(await exists(`${app}/mods/kit/main.js`) && await exists(`${app}/layouts/kit.json`), "the mod and the layout are in place");
+  await Bun.write(`${dir}/bin/npm`, '#!/bin/sh\nmkdir -p "$NPM_CONFIG_PREFIX/bin"\ntouch "$NPM_CONFIG_PREFIX/bin/qwen"\nchmod +x "$NPM_CONFIG_PREFIX/bin/qwen"\n');
+  await chmod(`${dir}/bin/npm`, 0o755);
+  ok(kitd("agent-install", "qwen").success, "install into a private prefix");
+  const prefix = `${home}/.local/share/herdr-kit/agents`;
+  const token = await Bun.file(`${prefix}/qwen`).text();
+  ok(!kitd("agent-install", "qwen").success, "a second installation cannot replace the first");
+  ok(!kitd("agent-remove", "codex", token).success && await exists(`${dir}/bin/codex`), "leave an external agent alone");
+  ok(!kitd("agent-remove", "qwen").success && await exists(`${prefix}/${token}/bin/qwen`), "require confirmation");
+  ok(kitd("agent-remove", "qwen", token).success && !await exists(`${prefix}/${token}`), "remove just the confirmed installation");
+
   const keys = await json(`${app}/keys.json`);
   ok(keys["layout:kit"]["cmd-j"] === "mine" && keys["layout:kit"][process.platform === "darwin" ? "cmd-n" : "ctrl-shift-n"] === "kit.new" && keys.global["cmd-k"], "keys of the person stay");
   ok((await Bun.file(`${dir}/called`).text()).startsWith("check "), "Herdr has looked at the mod first");

@@ -6,7 +6,7 @@ import { Chats } from "./chats.js";
 import { BIN, Engine } from "./engine.js";
 import { Folders } from "./folders.js";
 import { T } from "./lang.js";
-import { captionMode, ago, base, busy, transfers, closable, lastClosed, limitsOf, visibleLimits, nextReset, resetTime, resetWords, lookId, LOOKS, nextUp, step, only } from "./model.js";
+import { captionMode, ago, base, busy, transfers, closable, lastClosed, limitsOf, compactLimits, visibleLimits, nextReset, resetTime, resetWords, lookId, LOOKS, nextUp, step, only } from "./model.js";
 import { toggle as measure } from "./perf.js";
 import { measured, zoom } from "./size.js";
 import { all as sides, end as endSide, seen, typing } from "./side.js";
@@ -324,7 +324,7 @@ export class Foot {
   constructor(cx) {
     if (!checking()) watchUpdates(cx);
     this.data = checking() ? SAMPLE : null;
-    this.engine = new Engine(cx, ["usage"], (_topic, d) => { this.data = d; });
+    this.engine = new Engine(cx, ["catalog", "usage"], (topic, d) => { if (topic === "usage") this.data = d; });
   }
   shown() { return visibleLimits(limitAgents(this.data), store.hiddenLimits()); }
   schedule(cx) {
@@ -350,26 +350,26 @@ export class Foot {
   render(t, cx) {
     this.schedule(cx);
     const now = Date.now();
-    const ids = this.shown(), narrow = this.narrow, compact = narrow && ids.length > 2;
+    const ids = this.shown(), narrow = compactLimits(this.width, ids.length), compact = narrow && ids.length > 2;
     const item = id => {
       const l = limitsOf(this.data?.[id]);
       const about = [nameOf(id), ...l.all.map(w => T`${w.name}: ${Math.max(0, Math.round(100 - w.percent))}% left${resetWords(resetTime(w.resets), now).near && T`, resets ${resetWords(resetTime(w.resets), now).near}`}`)];
       if (l.error) about.push(T`Not updated: ${l.error}`);
       if (this.data?.[id]?.at) about.push(T`Updated: ${ago(this.data[id].at, now)}`);
       const color = l.left === null || l.error ? t.dim : alarm(t, l.left, t.muted);
-      return h_flex().id(`limit-${id}`).gap(compact ? 2 : 5).items_center().tooltip(about.join("\n"))
-        .child(programIcon(t, { agent: id }, 13)).child(div().text_color(color).child(l.left === null ? "–" : `${l.left}%`));
+      return h_flex().id(`limit-${id}`).flex_none().gap(compact ? 2 : 5).items_center().tooltip(about.join("\n"))
+        .child(programIcon(t, { agent: id }, 13)).when(!narrow, el => el.child(nameOf(id))).child(div().text_color(color).child(l.left === null ? "–" : `${l.left}%`));
     };
-    const threshold = 268 + 58 * (ids.length - 2);
     return measured(h_flex().id("kit-foot").size_full().px(narrow ? 4 : 8).items_center(),
-      ({ w }, cx) => { if (this.narrow !== (w < threshold)) { this.narrow = w < threshold; cx.notify(); } })
+      ({ w }, cx) => { this.width = w; if (compactLimits(w, ids.length) !== narrow) cx.notify(); })
       .border_t(1).border_color(t.border).text_size(12).text_color(t.dim)
-      .child(h_flex().id("kit-limits").h(26).px(narrow ? 2 : 8).gap(compact ? 4 : narrow ? 6 : 11).text_size(compact ? 10 : 12).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
-        .on_click((_e, cx) => { store.openLimits(); this.refresh(cx); })
+      .child(h_flex().id("kit-limits").min_w(0).overflow_x_scroll().h(26).px(narrow ? 2 : 8).gap(compact ? 4 : narrow ? 6 : 11).text_size(compact ? 10 : 12).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
+        .on_click((_e, cx) => { if (ids.length) { store.openLimits(); this.refresh(cx); } else store.openLimitSettings(); })
         .when(!ids.length, el => el.child(T("Limits")))
         .when(!narrow && ids.length > 0, el => el.child(T("Left"))).children(ids.map(item))
         .when(Boolean(this.busy) && !compact, el => el.child(spinner(12))))
       .child(div().flex_1())
+      .child(iconButton(t, "kit-limit-settings", "sliders", T("Limit settings"), store.openLimitSettings, 15))
       .child(iconButton(t, "kit-mobile", "phone", T("Mobile access"), store.openMobile, 16))
       .child(updateButton(t))
       .child(iconButton(t, "kit-settings", "settings", T("Settings"), () => run("app.settings"), 15));

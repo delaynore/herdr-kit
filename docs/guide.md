@@ -41,7 +41,7 @@ A thread keeps its place until you close it. Only the mark changes:
 
 - ⌘1 … ⌘9 opens a thread by its place, ⌘⌥↓ and ⌘⌥↑ the neighbour, ⌘⇧U the next one that needs you.
 - ⌘W or the cross closes, ⌘⇧T brings the last one back. A closed one stays on the disk, and the search above the list finds it: it goes through all sessions, those begun in a terminal too.
-- Open the settings beside search and choose Chat → Tool calls → Formatted. The card displays JSON fields with indentation and line breaks. Claude Bash commands include the timeout when supplied. Copy takes the displayed text. When it differs, Copy raw takes the original text from the card. Standard is the default.
+- Open the settings beside search and choose Chat → Tool calls → Formatted. The card displays JSON fields with indentation and line breaks. Claude Bash commands include the timeout when supplied. For Codex PowerShell calls, the title and command show the script without the launcher. Copy takes the displayed text. When it differs, Copy raw takes the original text from the card. Standard is the default.
 - The sliders beside the search change the look: seven ready ones and single settings, the font among them.
 
 ## The conversation
