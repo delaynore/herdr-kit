@@ -286,6 +286,15 @@ pub fn acp(c: &Value, cwd: &str) -> Value {
         "agent" => json!({"icon": "agent", "sub": true, "title": clip([first(i, &["description", "title", "name"]), first(i, &["prompt", "task", "message"]).lines().next().unwrap_or(""), title].into_iter().find(|s| !s.is_empty()).unwrap_or(""), 160), "detail": clip(first(i, &["prompt", "task", "message"]), 4000)}),
         _ => json!({"icon": "tool", "title": clip(if title.is_empty() { name } else { title }, 160), "detail": if i.as_object().is_some_and(|o| !o.is_empty()) { clip(&serde_json::to_string_pretty(i).unwrap_or_default(), 2000) } else { String::new() }}),
     };
+    // ACP tools choose their own timeout units. Keep the field name and value.
+    if what == "run" {
+        for key in ["timeout", "timeout_ms", "timeoutMs"] {
+            if let Some(value) = i[key].as_u64() {
+                t["timeoutText"] = json!(format!("{key}: {value}"));
+                break;
+            }
+        }
+    }
     let inner: Value = blocks().filter(|b| b["type"] == "content").map(|b| b["content"].clone()).collect();
     if what != "todo" && what != "plan" {
         let said: Vec<&str> = inner.as_array().into_iter().flatten().filter_map(|b| b["text"].as_str())
@@ -318,6 +327,8 @@ mod tests {
         let card = claude("Bash", &json!({"command":"ls","timeout":30000}), "/shop");
         assert_eq!(card["detail"], "ls");
         assert_eq!(card["timeoutMs"], 30000);
+        let remote = acp(&json!({"name":"Bash","kind":"execute","rawInput":{"command":"ls","timeout":30}}), "/shop");
+        assert_eq!(remote["timeoutText"], "timeout: 30");
         assert!(claude("Bash", &json!({"command":"ls"}), "/shop").get("timeoutMs").is_none());
     }
     #[test]

@@ -19,7 +19,7 @@ import * as store from "./store.js";
 import { loginOf, nameOf, other } from "./agents.js";
 import { agentsOf, isAgent, letter, parts, runInfo, stepTitle, took } from "./talk.js";
 import { thumbnail } from "./file-tools.js";
-import { blank, coming, copyButton, icon, iconButton, line, programIcon, shown, spinner, tone } from "./ui.js";
+import { blank, coming, copyButton, toolCopies, icon, iconButton, line, programIcon, shown, spinner, tone } from "./ui.js";
 import { Visual } from "./visual.js";
 import { agentRow, letterRow, status, trouble } from "./work.js";
 
@@ -300,10 +300,7 @@ export class Turn extends View {
     };
     const section = (key, title, label, raw, timeout) => {
       const shown = formatted ? formatTool(raw, timeout) : raw, id = `kit-copy-${key}-${i.id}`;
-      const buttons = h_flex().gap(4).children([
-        copyButton(t, id, formatted ? T("Copy") : label, shown),
-        shown !== raw && copyButton(t, id + "-raw", T("Copy raw"), raw, 13, "file-text"),
-      ].filter(Boolean));
+      const buttons = toolCopies(t, id, formatted ? T("Copy") : label, raw, shown);
       const body = output(t, shown, Infinity);
       return [
         h_flex().w_full().items_center().justify_between().text_color(t.dim).text_size(12).child(title).child(buttons),
@@ -311,7 +308,7 @@ export class Turn extends View {
       ];
     };
     return div().w_full().pl(21).pt(2).pb(8).child(v_flex().w_full().p(11).gap(9).rounded(10).border_1().border_color(t.border).children([
-      ...(command ? section("cmd", T("Command"), T("Copy command"), command, x.timeoutMs) : []),
+      ...(command ? section("cmd", T("Command"), T("Copy command"), command, x.timeoutText ?? (x.timeoutMs != null ? `timeout: ${x.timeoutMs} ms` : null)) : []),
       ...(args && formatted && !x.md ? section("args", T("Parameters"), T("Copy parameters"), x.detail) : []),
       args && (x.md || !formatted) && (x.md ? prose(t, `kit-read-${i.id}`, x.detail, url => this.chat.go(p, url), this.chat.wide - 45) : output(t, x.detail).text_color(t.foreground)),
       rows.length > 0 && changes(t, rows),

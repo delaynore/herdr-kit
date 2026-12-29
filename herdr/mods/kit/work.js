@@ -8,7 +8,9 @@ import { only } from "./model.js";
 import { prose } from "./prose.js";
 import { nameOf } from "./agents.js";
 import { ago, behind, letter, opening, stuck } from "./talk.js";
-import { icon, iconButton, line, mark, programIcon, spinner, tone } from "./ui.js";
+import { formattedTools } from "./store.js";
+import { formatTool } from "./tool-format.js";
+import { toolCopies, icon, iconButton, line, mark, programIcon, spinner, tone } from "./ui.js";
 
 const KIDS = 40, TAIL = 14;
 const spin = (t, size = 13, status = "working") => spinner(size).text_color(tone(t, status));
@@ -19,6 +21,14 @@ export function agentRow(t, p, i, { open, width, flip, stop, go, glyphs, motion 
   const x = i.tool, run = x.st === "run", job = p.state?.jobs?.find(j => j.item === i.id), kids = x.kids ?? [];
   const now = run ? job?.now ?? x.now ?? "" : x.st === "error" ? T("Error") : x.st === "stopped" ? T("Stopped") : (x.out ?? "").split("\n").find(l => l.trim())?.replace(/[#*`]/g, "").trim() ?? "";
   const steps = x.steps ?? 0, time = run ? ago(Date.now() - i.ts) : i.end > i.ts ? ago(i.end - i.ts) : null;
+  const report = (id, raw) => {
+    const plain = () => prose(t, id, raw, go, width - 26);
+    if (!formattedTools()) return plain();
+    const shown = formatTool(raw);
+    return v_flex().w_full().gap(4)
+      .child(h_flex().w_full().child(div().flex_1()).child(toolCopies(t, id + "-copy", T("Copy"), raw, shown)))
+      .child(shown === raw ? plain() : div().font_family(codeFont().family).child(shown));
+  };
   const small = `kit-task-${i.id}`, whole = p.open.has(small), l = kids.slice(-KIDS);
   return v_flex().w_full().rounded(11).border_1().border_color(t.border).children([
     h_flex().id(`kit-agent-${i.id}`).w_full().h(36).pl(11).pr(7).gap(9).items_center().rounded(10).cursor_pointer().hover(s => s.bg(t.hover)).on_click((_e, cx) => { flip(i.id); cx.notify(); })
@@ -31,14 +41,14 @@ export function agentRow(t, p, i, { open, width, flip, stop, go, glyphs, motion 
     motion.fold(i.id, open, () => v_flex().w_full().px(12).pt(9).pb(12).gap(9).border_t(1).border_color(t.border).children([
       x.detail && v_flex().w_full().gap(4)
         .child(h_flex().id(small).gap(5).self_start().items_center().cursor_pointer().text_size(12.5).text_color(t.dim).hover(s => s.text_color(t.foreground)).on_click((_e, cx) => { flip(small); cx.notify(); }).child(T("Task")).child(icon(whole ? "chevron-down" : "chevron-right", 11)))
-        .children([motion.fold(small, whole, () => prose(t, `${small}-text`, x.detail, go, width - 26).text_size(13).line_height("20px").text_color(t.muted))].filter(Boolean)),
+        .children([motion.fold(small, whole, () => report(`${small}-text`, x.detail).text_size(13).line_height("20px").text_color(t.muted))].filter(Boolean)),
       steps > 0 && l.length > 0 && v_flex().w_full().gap(1).children([
         steps > l.length && dim(t, T`The last ${l.length} are shown`),
         ...l.map(k => k.icon === "say" ? div().w_full().py(3).text_size(12.5).line_height("18px").text_color(t.muted).child(k.title)
           : h_flex().id(`kit-kid-${i.id}-${k.id}`).w_full().h(24).gap(8).items_center().text_size(12.5).text_color(t.muted).when(Boolean(k.path), el => el.cursor_pointer().hover(s => s.text_color(t.foreground)).on_click(() => go(k.path)))
             .child(k.st === "run" && run ? spin(t, 12) : icon(glyphs[k.icon] ?? "tool", 12).text_color(t.dim)).child(div().min_w(0).truncate().child(only(k.title))).children(k.st === "error" ? [div().flex_none().text_size(12).text_color(t.dim).child(T("failed"))] : [])),
       ].filter(Boolean)),
-      !run && x.out && prose(t, `kit-report-${i.id}`, x.out, go, width - 26),
+      !run && x.out && report(`kit-report-${i.id}`, x.out),
       !x.detail && !l.length && !x.out && dim(t, run ? T("Nothing done yet") : T("No report")),
     ].filter(Boolean))),
   ].filter(Boolean));

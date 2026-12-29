@@ -1,25 +1,37 @@
-// Only decode complete JSON containers. Shell escapes in plain text are significant.
-export function formatTool(raw, timeoutMs) {
-  if (timeoutMs != null) return raw + "\ntimeout: " + timeoutMs + " ms";
+// Validate first, then read the tokens in order. This preserves duplicate keys,
+// exact numeric literals and the difference between strings and numbers.
+export function formatTool(raw, timeout) {
+  if (timeout != null) return raw + "\n" + timeout;
   if (raw.length > 100000 || !/^\s*[\[{]/.test(raw)) return raw;
   try {
+    JSON.parse(raw);
+    const tokens = raw.match(/"(?:\\.|[^"\\])*"|[{}\[\]]|[^\s,:[\]{}"]+/g);
     const lines = [];
-    function render(value, depth, label) {
+    let at = 0;
+    function render(depth, label) {
       if (depth > 16 || lines.length > 4000) throw Error("Large tool result");
       const pad = "  ".repeat(depth), prefix = pad + label;
-      if (value && typeof value === "object" && Object.keys(value).length) {
-        if (label) lines.push(prefix);
-        for (const [key, child] of Object.entries(value)) {
-          render(child, depth + (label ? 1 : 0), Array.isArray(value) ? "-" : (/^[\w.-]+$/.test(key) ? key : JSON.stringify(key)) + ":");
+      let text = tokens[at++];
+      if (text === "{" || text === "[") {
+        const object = text === "{", end = object ? "}" : "]";
+        if (tokens[at] !== end) {
+          if (label) lines.push(prefix);
+          while (tokens[at] !== end) {
+            const key = object ? tokens[at++] : "";
+            render(depth + (label ? 1 : 0), object ? (/^"[\w.-]+"$/.test(key) ? key.slice(1, -1) : key) + ":" : "-");
+          }
+          at++;
+          return;
         }
-      } else {
-        if (typeof value === "number" && (!Number.isFinite(value) || Math.abs(value) > Number.MAX_SAFE_INTEGER)) throw Error("Imprecise number");
-        const text = typeof value === "string" && value ? value : JSON.stringify(value);
-        if (text.includes("\n")) lines.push(prefix, ...text.split("\n").map(line => pad + "  " + line));
-        else lines.push(prefix + (label ? " " : "") + text);
+        text += tokens[at++];
+      } else if (text.startsWith('"')) {
+        const value = JSON.parse(text);
+        if (!/^(?:\s*$|true$|false$|null$|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$|\{\}$|\[\]$)/.test(value)) text = value;
       }
+      if (text.includes("\n")) lines.push(prefix, ...text.split("\n").map(line => pad + "  " + line));
+      else lines.push(prefix + (label ? " " : "") + text);
     }
-    render(JSON.parse(raw), 0, "");
+    render(0, "");
     return lines.join("\n");
   } catch { return raw; }
 }
