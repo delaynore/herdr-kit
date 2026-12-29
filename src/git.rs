@@ -28,6 +28,10 @@ async fn git(root: &Path, args: &[&str]) -> Result<String> {
     raw(root, args, &[0], WAIT).await
 }
 
+pub async fn git_dir(dir: &Path) -> Result<std::path::PathBuf> {
+    Ok(git(dir, &["rev-parse", "--absolute-git-dir"]).await?.trim_end().into())
+}
+
 pub async fn top(dir: &Path) -> Option<String> {
     git(dir, &["rev-parse", "--show-toplevel"]).await.ok().map(|s| s.trim().to_owned())
 }

@@ -167,7 +167,7 @@ async fn handle(app: &Arc<App>, client: &Arc<Client>, mut v: Value) -> Result<Va
         "session.idle" => Ok(json!(if chats.can_retire() { "idle" } else { "busy" })),
         "sub" => {
             client.subscribe(s("topic"), true);
-            app.watches.start(s("topic")).context(said!("Couldn't watch the folder"))?;
+            app.watches.start(s("topic")).await.context(said!("Couldn't watch the folder"))?;
             Ok(match s("topic") {
                 "sessions" => app.sessions.open(),
                 "projects" => app.projects.view(),

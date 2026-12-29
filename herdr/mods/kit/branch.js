@@ -1,14 +1,13 @@
-/** The visible chat polls only its own checkout. Opening or reconnecting supersedes a pending read. */
-export function refreshBranch(page, engine, changed, force = false) {
-  const now = Date.now();
-  if (!force && (page.branchRead || now < page.nextBranchRead)) return;
+/** A slow reply must not undo a later switch or reconnect. */
+export async function refreshBranch(page, engine, changed) {
   const read = page.branchRead = {};
-  page.nextBranchRead = now + 5000;
-  return engine.call("git.trees", { root: page.cwd, branchOnly: true }, true).then(r => {
-    if (read !== page.branchRead || page.branch === r.branch) return;
-    page.branch = r.branch;
-    changed();
-  }, () => {
-    // Keep the last known name until the next check.
-  }).finally(() => { if (read === page.branchRead) page.branchRead = null; });
+  let result;
+  try {
+    result = await engine.call("git.trees", { root: page.cwd, branchOnly: true }, true);
+  } catch {
+    return; // Keep the last known name while disconnected.
+  }
+  if (read !== page.branchRead || page.branch === result.branch) return;
+  page.branch = result.branch;
+  changed();
 }

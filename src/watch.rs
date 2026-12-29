@@ -29,29 +29,32 @@ impl Watches {
     pub fn tidy(&self) {
         self.live.lock().unwrap().retain(|t, _| self.hub.watched(t));
     }
-    pub fn start(&self, topic: &str) -> anyhow::Result<()> {
-        let Some((kind, root)) = topic.split_once(':').filter(|t| ["repo", "dir"].contains(&t.0)) else { return Ok(()) };
+    pub async fn start(&self, topic: &str) -> anyhow::Result<()> {
+        let Some((kind, root)) = topic.split_once(':').filter(|t| ["repo", "dir", "head"].contains(&t.0)) else { return Ok(()) };
+        // HEAD is replaced by rename. Watch its parent, including in linked worktrees.
+        let head = kind == "head";
+        let dir = if head { crate::git::git_dir(Path::new(root)).await? } else { root.into() };
         self.tidy();
         let mut live = self.live.lock().unwrap();
-        if live.contains_key(topic) {
+        if !self.hub.watched(topic) || live.contains_key(topic) {
             return Ok(());
         }
         let repo = kind == "repo";
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<()>();
-        let top = Path::new(root).canonicalize().with_context(|| said!("The folder {0} is gone", root))?;
+        let top = dir.canonicalize().with_context(|| said!("The folder {0} is gone", root))?;
         // Something always changes in a home folder and above it.
         if top.parent().is_none() {return Ok(())}
-        if !repo && crate::home().canonicalize().is_ok_and(|h| h.starts_with(&top)) { return Ok(()) }
+        if !head && !repo && crate::home().canonicalize().is_ok_and(|h| h.starts_with(&top)) { return Ok(()) }
         let seen = top.clone();
         let mut w = notify::recommended_watcher(move |e: notify::Result<notify::Event>| {
             if let Ok(e) = e
                 && !e.kind.is_access()
-                && e.paths.iter().any(|p| matters(&seen, p, repo))
+                && e.paths.iter().any(|p| if head { p.file_name().is_some_and(|n| n == "HEAD") } else { matters(&seen, p, repo) })
             {
                 let _ = tx.send(());
             }
         })?;
-        w.watch(&top, RecursiveMode::Recursive)?;
+        w.watch(&top, if head { RecursiveMode::NonRecursive } else { RecursiveMode::Recursive })?;
         // A second checkout keeps its index and HEAD in the main one's .git.
         if repo && let Ok(link) = std::fs::read_to_string(top.join(".git"))
             && let Some(dir) = link.trim().strip_prefix("gitdir: ")
@@ -84,12 +87,33 @@ mod tests {
         assert!(!matters(Path::new("/r"), Path::new("/r/a/.git/index"), false));
     }
     #[tokio::test]
+    async fn head_follows_replacements_but_ignores_other_writes() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path();
+        assert!(std::process::Command::new("git").args(["init", "-q"]).current_dir(root).status().unwrap().success());
+        let sub = root.join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        let hub = Arc::new(Hub::default());
+        let (w, c, topic) = (Watches::new(hub.clone()), hub.add(1), format!("head:{}", sub.display()));
+        c.subscribe(&topic, true);
+        w.start(&topic).await.unwrap();
+        std::fs::write(root.join(".git/index.lock"), "").unwrap();
+        std::fs::write(sub.join("HEAD"), "").unwrap();
+        assert!(tokio::time::timeout(Duration::from_millis(400), c.next()).await.is_err());
+        for name in ["demo", "master"] {
+            std::fs::write(root.join(".git/HEAD.lock"), format!("ref: refs/heads/{name}\n")).unwrap();
+            std::fs::rename(root.join(".git/HEAD.lock"), root.join(".git/HEAD")).unwrap();
+            assert!(tokio::time::timeout(Duration::from_secs(5), c.next()).await.unwrap().unwrap().contains("head:"));
+        }
+    }
+
+    #[tokio::test]
     async fn a_plain_folder_tells_of_changes_while_somebody_follows_it() {
         let (hub, d) = (Arc::new(Hub::default()), tempfile::tempdir().unwrap());
         let (w, c, topic) = (Watches::new(hub.clone()), hub.add(1), format!("dir:{}", d.path().display()));
         std::fs::create_dir(d.path().join("sub")).unwrap();
         c.subscribe(&topic, true);
-        w.start(&topic).unwrap();
+        w.start(&topic).await.unwrap();
         tokio::time::sleep(Duration::from_millis(300)).await;
         std::fs::write(d.path().join("sub/a.txt"), "x").unwrap();
         let told = tokio::time::timeout(Duration::from_secs(10), c.next()).await.unwrap().unwrap();
@@ -99,7 +123,7 @@ mod tests {
         assert!(w.live.lock().unwrap().is_empty());
         for p in ["/".into(), crate::home().display().to_string()] {
             c.subscribe(&format!("dir:{p}"), true);
-            w.start(&format!("dir:{p}")).unwrap();
+            w.start(&format!("dir:{p}")).await.unwrap();
         }
         assert!(w.live.lock().unwrap().is_empty());
     }
