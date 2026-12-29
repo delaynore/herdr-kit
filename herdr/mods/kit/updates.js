@@ -155,7 +155,7 @@ export class Updates {
       v_flex().id("upd-notes").flex_1().min_h(0).gap(6).overflow_y_scroll().children([
         s.pending && s.available && s.pending.id !== s.available.id && div().truncate().tooltip(s.available.id).child(T("Update available") + " · " + short(s.available.id)),
         state === "later" && muted(t, T("Remind me on") + "  " + stamp(s.later)),
-        a && a.notes && div().font_medium().child(T("Release notes")),
+        a && a.notes && div().font_medium().truncate().child(T("Release notes") + " · " + build(a.id)),
         a && a.notes && div().flex_none().text_color(t.muted).child(a.notes),
       ].filter(Boolean)),
       !this.busy && (this.confirm ? this.confirmation(t, a.id) : s.pending
