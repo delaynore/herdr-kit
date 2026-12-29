@@ -162,7 +162,7 @@ pub fn codex(i: &Value, cwd: &str) -> Option<Value> {
             // `/bin/zsh -lc '…'` is Codex's wrapper, not the command.
             let c = s("command");
             let c = &c.split_once(" -lc ").map_or_else(|| c.to_owned(), |x| unquoted(x.1));
-            json!({"icon": "terminal", "title": clip(c.lines().next().unwrap_or(""), 120), "detail": clip(c, 4000), "out": clip_middle(s("aggregatedOutput").trim_end()), "job": i["processId"]})
+            json!({"icon": "terminal", "title": clip(c.lines().next().unwrap_or(""), 120), "detail": clip(c, 4000), "out": clip_middle(s("aggregatedOutput").trim_end()), "cwd": i["cwd"], "job": i["processId"]})
         }
         "fileChange" => {
             let ch: Vec<&Value> = i["changes"].as_array().into_iter().flatten().collect();
@@ -344,7 +344,8 @@ mod tests {
     }
     #[test]
     fn codex_wrapper_is_not_the_command() {
-        let v = codex(&json!({"type": "commandExecution", "command": "/bin/zsh -lc 'ls -la'", "status": "completed", "aggregatedOutput": "a\n"}), "/r").unwrap();
+        let v = codex(&json!({"type": "commandExecution", "command": "/bin/zsh -lc 'ls -la'", "cwd": "/shop/src", "status": "completed", "aggregatedOutput": "a\n"}), "/r").unwrap();
+        assert_eq!(v["cwd"], "/shop/src");
         assert_eq!((v["title"].as_str(), v["st"].as_str(), v["out"].as_str()), (Some("ls -la"), Some("ok"), Some("a")));
         let of = |c: &str| codex(&json!({"type": "commandExecution", "command": c}), "/r").unwrap()["title"].as_str().unwrap().to_owned();
         assert_eq!(of(r#"/bin/zsh -lc 'echo "a"'"#), r#"echo "a""#);

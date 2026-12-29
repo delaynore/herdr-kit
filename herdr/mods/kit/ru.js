@@ -1,5 +1,7 @@
 // Russian, by the English text in the code. Forms for 1, 2 and 5 are divided by "|"; "##" tells apart meanings that Russian says differently.
 export default {
+  "Working directory": "Папка запуска",
+  "Chat folder": "Папка чата",
   "Copy raw": "Скопировать оригинал",
   "Chat": "Чат",
   "Tool calls": "Вызовы инструментов",

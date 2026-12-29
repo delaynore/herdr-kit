@@ -288,6 +288,7 @@ export class Turn extends View {
     const x = i.tool, rows = (x.diff ?? []).filter(r => r.k !== "h" || r.s);
     const formatted = store.formattedTools();
     const command = x.icon === "terminal" && (x.detail || x.title);
+    const folder = command && formatted && (x.cwd || p.cwd);
     const args = !command && x.detail && x.detail !== x.title;
     const pane = (key, el) => {
       const id = `kit-log-${key}-${i.id}`, max = Math.min(240, Math.max(100, (p.scroll.viewport_size().height || 720) / 3));
@@ -308,7 +309,11 @@ export class Turn extends View {
       ];
     };
     return div().w_full().pl(21).pt(2).pb(8).child(v_flex().w_full().p(11).gap(9).rounded(10).border_1().border_color(t.border).children([
-      ...(command ? section("cmd", T("Command"), T("Copy command"), command, x.timeoutText ?? (x.timeoutMs != null ? `timeout: ${x.timeoutMs} ms` : null)) : []),
+      folder && v_flex().w_full().gap(2).children([
+        div().text_size(12).text_color(t.dim).child(x.cwd ? T("Working directory") : T("Chat folder")),
+        output(t, folder).text_color(t.foreground),
+      ]),
+      ...(command ? section("cmd", formatted && powerShellScript(command) !== command ? "PowerShell" : T("Command"), T("Copy command"), command, x.timeoutText ?? (x.timeoutMs != null ? `timeout: ${x.timeoutMs} ms` : null)) : []),
       ...(args && formatted && !x.md ? section("args", T("Parameters"), T("Copy parameters"), x.detail) : []),
       args && (x.md || !formatted) && (x.md ? prose(t, `kit-read-${i.id}`, x.detail, url => this.chat.go(p, url), this.chat.wide - 45) : output(t, x.detail).text_color(t.foreground)),
       rows.length > 0 && changes(t, rows),

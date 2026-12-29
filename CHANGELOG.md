@@ -13,6 +13,8 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 
 ### Added
 
+- Formatted commands show the working directory supplied by Codex.
+
 - Chat settings now let you format tool arguments and results.
 
 - Page view now shows Markdown front matter as a compact block even with Windows line endings. Descriptions no longer look like headings.
