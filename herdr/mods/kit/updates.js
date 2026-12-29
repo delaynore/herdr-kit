@@ -66,6 +66,15 @@ export class Updates {
   send(cx, ...args) {
     if (this.busy) return;
     this.busy = args[0];
+    if (this.busy === "set") {
+      // Only a slow save needs feedback. A timer from a previous save must not label a later one.
+      this.saving = args;
+      cx.timer.after(400, cx => {
+        if (this.saving !== args) return;
+        this.slowSave = true;
+        cx.notify();
+      });
+    }
     this.error = this.confirm = this.done = null;
     cx.notify();
     cx.spawn(async cx => {
@@ -88,7 +97,8 @@ export class Updates {
           notify({ title: this.done === "rollback" ? T("Previous version restored") : T("Kit updated"), level: "success" });
         }
       } catch (e) { this.error = e.message || T("Update failed"); }
-      this.busy = null;
+      this.busy = this.saving = null;
+      this.slowSave = false;
       cx.notify();
     });
   }
@@ -97,13 +107,15 @@ export class Updates {
     return h_flex().id("upd-" + id).h(30).px(10).flex_none().items_center().rounded(7)
       .bg(primary ? t.accent : selected ? t.selected : style === "plain" ? t.popover : t.surface)
       .text_color(primary ? t.accent_foreground : selected ? t.accent : t.foreground)
-      .when(!this.busy, el => el.cursor_pointer().hover(x => primary ? x.opacity(0.86) : x.bg(t.hover)).on_click((_, cx) => { fn(cx); cx.notify(); }))
-      .when(Boolean(this.busy) && !selected, el => el.opacity(0.55)).child(label);
+      .when(!this.busy || this.saving, el => el.cursor_pointer().hover(x => primary ? x.opacity(0.86) : x.bg(t.hover)))
+      .when(!this.busy, el => el.on_click((_, cx) => { fn(cx); cx.notify(); }))
+      .when(Boolean(this.busy) && !this.saving && !selected, el => el.opacity(0.55)).child(label);
   }
   progress(t) {
     const stage = this.busy, steps = progressSteps(stage), two = steps.length === 2;
+    if (!steps.length) return null;
     const text = { status: T("Reading update status…"), check: T("Checking for updates…"), install: T("Downloading package…"),
-      installing: T("Verifying and installing…"), rollback: T("Restoring previous version…"), set: T("Saving settings…") }[stage] ?? T("Working…");
+      installing: T("Verifying and installing…"), rollback: T("Restoring previous version…") }[stage] ?? T("Working…");
     const segment = (step, id) => div().flex_1().h(5).rounded(3).overflow_hidden().bg(step === "done" ? t.done : t.selected)
       .when(step === "active", el => el.child(div().id("upd-pulse-" + id).h(5).relative().rounded(3).bg(t.accent)
         .w(two ? 72 : 144).when(!still, el => el.loop("left", { from: 0, to: two ? 174 : 356, period: 1600 }))));
@@ -114,7 +126,7 @@ export class Updates {
     const tabs = [["overview", T("Overview")], ["settings", T("Settings")], ["history", T("History")]];
     const s = this.s;
     return v_flex().size_full().p(20).gap(14).rounded(12).bg(t.popover).text_color(t.foreground).text_size(13).children([
-      row(div().font_semibold().text_size(16).child(T("Kit updates")), gap(), iconButton(t, "upd-close", "x", T("Close"), dismiss)),
+      row(div().font_semibold().text_size(16).child(T("Kit updates")), gap(), this.slowSave && muted(t, T("Saving settings…")), iconButton(t, "upd-close", "x", T("Close"), dismiss)),
       row(...tabs.map(([id, name]) => this.button(t, "tab-" + id, name, () => {
         if (this.tab !== id && s) this.confirm = this.error = null;
         this.tab = id;

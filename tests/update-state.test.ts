@@ -23,3 +23,8 @@ test("only the current stage moves and a completed download stays filled", () =>
   expect(progressSteps("install")).toEqual(["active", "waiting"]);
   expect(progressSteps("installing")).toEqual(["done", "active"]);
 });
+
+test("saving preferences never inserts an update progress bar", () => {
+  expect(progressSteps("set")).toEqual([]);
+  expect(progressSteps("check")).toEqual(["active"]);
+});

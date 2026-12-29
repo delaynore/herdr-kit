@@ -8,6 +8,7 @@ export function offerState(s, now = Date.now()) {
 }
 
 export function progressSteps(stage) {
+  if (stage === "set") return [];
   if (stage === "install") return ["active", "waiting"];
   if (stage === "installing") return ["done", "active"];
   return ["active"];

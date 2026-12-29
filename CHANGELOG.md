@@ -11,6 +11,8 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 
 ## [Unreleased]
 
+- Update settings stay in place when you switch channels. Slow saves show a message in the header.
+
 - Kit updates now separates Overview, Settings and History. Progress bars show the current stage during installation.
 
 - Restore the Claude Code and Codex limit switches even when Kit cannot find their CLIs.
