@@ -326,7 +326,7 @@ export class Foot {
     this.data = checking() ? SAMPLE : null;
     this.engine = new Engine(cx, ["catalog", "usage"], (topic, d) => { if (topic === "usage") this.data = d; });
   }
-  shown() { return visibleLimits(limitAgents(), store.hiddenLimits()); }
+  shown() { return visibleLimits(limitAgents(this.data), store.hiddenLimits()); }
   schedule(cx) {
     const at = store.autoLimits() && nextReset(this.data, this.shown());
     if (!at) { this.alarm = null; return; }

@@ -11,6 +11,8 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 
 ## [Unreleased]
 
+- Restore the Claude Code and Codex limit switches even when Kit cannot find their CLIs.
+
 - The bottom bar spans the window. Choose which agents to show on the **Limits** tab.
 
 - On Windows, the agent name and **Manual** label share one line.

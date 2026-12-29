@@ -8,8 +8,9 @@ const FIRST = { claude: { name: "Claude", installed: true, n: 0 }, codex: { name
 /** { id: { name, installed, n, models?, now?, modes?, run?, again?, login?, install?, site?, acp? } } */
 export const catalog = () => known().topics.get("catalog") ?? FIRST;
 export const agentOf = id => ({ ...FIRST[id], ...catalog()[id] });
-export const hasLimits = id => ["claude", "codex", "antigravity"].includes(id);
-export const limitAgents = () => here().filter(a => hasLimits(a.id)).map(a => a.id);
+// Claude and Codex have local token history even when their CLI cannot start.
+export const limitAgents = (data = known().topics.get("usage")) => ["claude", "codex", ...(data?.antigravity || agentOf("antigravity").installed ? ["antigravity"] : [])];
+export const limitOptions = () => [...new Set([...limitAgents(), ...here().map(a => a.id)])];
 export const tokenHistory = id => id === "claude" || id === "codex";
 export const nameOf = id => agentOf(id).name ?? id ?? "";
 const listed = on => Object.entries({ ...FIRST, ...catalog() }).map(([id, a]) => ({ id, ...FIRST[id], ...a })).filter(a => a.name && Boolean(a.installed) === on).sort((a, b) => a.n - b.n);

@@ -61,7 +61,7 @@ export class Limits {
   render(t, cx) {
     if (this.engine.ws && !this.asked) this.count(cx);
     const now = Date.now(), auto = store.autoLimits(), line = () => div().h(1).flex_none().bg(t.border);
-    const agents = limitAgents();
+    const agents = limitAgents(this.data);
     const shown = visibleLimits(agents, store.hiddenLimits());
     return v_flex().id("kit-limit-scroll").w_full().max_h(520).overflow_y_scroll().p(14).gap(14).rounded(10).bg(t.popover).text_color(t.dim).text_size(12)
       .child(h_flex().h(20).mb(-2).flex_none().items_center().gap(7)

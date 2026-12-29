@@ -2,7 +2,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, props } from "herdr";
-import { here, hasLimits } from "./agents.js";
+import { limitAgents, limitOptions, nameOf } from "./agents.js";
 import { BIN, Engine } from "./engine.js";
 import { T } from "./lang.js";
 import { LOOK, LOOKS, lookId } from "./model.js";
@@ -56,15 +56,15 @@ export class Look {
       .on_key_down((e, cx) => { if (e.key === "escape") { store.dismiss(); cx.stop_propagation(); } }).child(tabs).child(this.tab === "fonts" ? this.fonts(t) : this.tab === "speech" ? this.languages(t) : this.tab === "limits" ? this.limits(t) : this.list(t));
   }
   limits(t) {
-    const agents = here(), hidden = store.hiddenLimits();
+    const agents = limitOptions(), supported = limitAgents(), hidden = store.hiddenLimits();
     return this.area("kit-look-limits").gap(3)
       .child(div().px(8).py(6).flex_none().text_color(t.dim).child(agents.length ? T("Show in the bottom bar") : T("No agents installed")))
-      .children(agents.map(({ id, name }) => {
-        const supported = hasLimits(id);
-        return h_flex().h(36).flex_none().px(8).gap(9).items_center().text_color(supported ? t.foreground : t.dim)
+      .children(agents.map(id => {
+        const name = nameOf(id), enabled = supported.includes(id);
+        return h_flex().h(36).flex_none().px(8).gap(9).items_center().text_color(enabled ? t.foreground : t.dim)
           .child(programIcon(t, { agent: id }, 16))
           .child(div().flex_1().min_w(0).truncate().child(name))
-          .child(supported ? toggle(t, "show-limit-" + id, !hidden.includes(id), name, () => store.toggleLimitAgent(id))
+          .child(enabled ? toggle(t, "show-limit-" + id, !hidden.includes(id), name, () => store.toggleLimitAgent(id))
             : div().flex_none().text_size(12).child(T("Not supported yet")));
       }));
   }
