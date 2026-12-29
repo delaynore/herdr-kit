@@ -46,7 +46,11 @@ pub fn claude(name: &str, i: &Value, cwd: &str) -> Value {
     let path = [s("file_path"), s("notebook_path"), s("path")].into_iter().find(|p| !p.is_empty()).unwrap_or("");
     let p = short(path, cwd);
     match name {
-        "Bash" => json!({"icon": "terminal", "title": clip([s("description"), s("command"), tr!("Command")].into_iter().find(|t| !t.is_empty()).unwrap_or(""), 120), "detail": clip(s("command"), 4000)}),
+        "Bash" => {
+            let mut card = json!({"icon": "terminal", "title": clip([s("description"), s("command"), tr!("Command")].into_iter().find(|t| !t.is_empty()).unwrap_or(""), 120), "detail": clip(s("command"), 4000)});
+            if let Some(ms) = i["timeout"].as_u64() { card["timeoutMs"] = json!(ms); }
+            card
+        },
         "Read" => json!({"icon": "file", "title": tr!("Read {0}", p), "path": path}),
         "Edit" => Edit::of(path, [git::text_rows(s("old_string"), s("new_string"))]).with(tr!("Edit {0}", p), path),
         "MultiEdit" => {
@@ -309,6 +313,13 @@ fn unmarked(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bash_timeout_is_optional_display_metadata() {
+        let card = claude("Bash", &json!({"command":"ls","timeout":30000}), "/shop");
+        assert_eq!(card["detail"], "ls");
+        assert_eq!(card["timeoutMs"], 30000);
+        assert!(claude("Bash", &json!({"command":"ls"}), "/shop").get("timeoutMs").is_none());
+    }
     #[test]
     fn a_task_list_follows_what_the_tools_answer() {
         let mut p = vec![];

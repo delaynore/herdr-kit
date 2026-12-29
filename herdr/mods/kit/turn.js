@@ -2,6 +2,7 @@
 // A view of its own, so a word that comes redraws this turn and not the whole conversation.
 import { div, View } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar } from "gpui-base";
+import { formatTool } from "./tool-format.js";
 import { theme } from "herdr";
 import { action } from "./comments.js";
 import { chip } from "./composer.js";
@@ -52,7 +53,7 @@ export function drop(seat) {
 export class Turn extends View {
   init({ seat }) { this.seat = seat; this.chat = seat.chat; this.drawing = new Set(); this.motion = seat.motion = new Motion(); this.tall = new Map(); seat.visuals = new Map(); }
   render(cx) {
-    const seat = this.seat, { p, x, last, next, side } = seat, meter = this.chat.engine.meter, room = `${this.chat.wide} ${zoom()} ${fontKey()}`;
+    const seat = this.seat, { p, x, last, next, side } = seat, meter = this.chat.engine.meter, room = `${this.chat.wide} ${zoom()} ${fontKey()} ${store.formattedTools()}`;
     if (this.room !== room) { this.room = room; this.tall.clear(); }
     // Pages are drawn out of sight before they are shown: nothing comes in there. `waits`: something in it is still being made.
     this.motion.begin(cx, this.chat.at !== p.id); seat.waits = false;
@@ -285,7 +286,9 @@ export class Turn extends View {
   }
   detail(t, p, i) {
     const x = i.tool, rows = (x.diff ?? []).filter(r => r.k !== "h" || r.s);
+    const formatted = store.formattedTools();
     const command = x.icon === "terminal" && (x.detail || x.title);
+    const args = !command && x.detail && x.detail !== x.title;
     const pane = (key, el) => {
       const id = `kit-log-${key}-${i.id}`, max = Math.min(240, Math.max(100, (p.scroll.viewport_size().height || 720) / 3));
       // Consume the event outside the inner scroll. A handler on the scroll
@@ -295,15 +298,24 @@ export class Turn extends View {
       }).child(v_flex().id(id).w_full().max_h(max).overflow_y_scroll().child(el.flex_none().pr(10)))
         .child(Scrollbar.vertical(id).absolute().inset_0());
     };
-    const heading = (key, title, label, value) => h_flex().w_full().items_center().justify_between().text_color(t.dim).text_size(12)
-      .child(title).child(copyButton(t, `kit-copy-${key}-${i.id}`, label, value));
+    const section = (key, title, label, raw, timeout) => {
+      const shown = formatted ? formatTool(raw, timeout) : raw, id = `kit-copy-${key}-${i.id}`;
+      const buttons = h_flex().gap(4).children([
+        copyButton(t, id, formatted ? T("Copy") : label, shown),
+        shown !== raw && copyButton(t, id + "-raw", T("Copy raw"), raw, 13, "file-text"),
+      ].filter(Boolean));
+      const body = output(t, shown, Infinity);
+      return [
+        h_flex().w_full().items_center().justify_between().text_color(t.dim).text_size(12).child(title).child(buttons),
+        pane(key, key === "out" ? body : body.text_color(t.foreground)),
+      ];
+    };
     return div().w_full().pl(21).pt(2).pb(8).child(v_flex().w_full().p(11).gap(9).rounded(10).border_1().border_color(t.border).children([
-      command && heading("cmd", T("Command"), T("Copy command"), command),
-      command && pane("cmd", output(t, command, Infinity).text_color(t.foreground)),
-      !command && x.detail && x.detail !== x.title && (x.md ? prose(t, `kit-read-${i.id}`, x.detail, url => this.chat.go(p, url), this.chat.wide - 45) : output(t, x.detail).text_color(t.foreground)),
+      ...(command ? section("cmd", T("Command"), T("Copy command"), command, x.timeoutMs) : []),
+      ...(args && formatted && !x.md ? section("args", T("Parameters"), T("Copy parameters"), x.detail) : []),
+      args && (x.md || !formatted) && (x.md ? prose(t, `kit-read-${i.id}`, x.detail, url => this.chat.go(p, url), this.chat.wide - 45) : output(t, x.detail).text_color(t.foreground)),
       rows.length > 0 && changes(t, rows),
-      x.out && heading("out", T("Output"), T("Copy output"), x.out),
-      x.out && pane("out", output(t, x.out, Infinity)),
+      ...(x.out ? section("out", T("Output"), T("Copy output"), x.out) : []),
       x.path && h_flex().child(action(t, `kit-open-${i.id}`, T("Open the file"), false, () => this.chat.open(p, x.path))),
       !x.detail && !rows.length && !x.out && !x.path && div().text_color(t.dim).child(x.st === "run" ? T("Still running") : T("No output")),
     ].filter(Boolean)));

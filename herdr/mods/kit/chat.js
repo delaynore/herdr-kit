@@ -340,7 +340,7 @@ export class Chat {
   /** What has to be drawn now: what `plan` says, and for each turn `look`: all else it shows, as one text. */
   plan(p) {
     const o = viewport(p);
-    const all = `${this.wide} ${zoom()} ${fontKey()} ${p.state?.status} ${p.state?.session} ${p.state?.legs?.length} ${p.open.rev} ${p.mark?.hit ?? ""} ${this.found?.hit ?? ""} ${pictures()}`;
+    const all = `${this.wide} ${zoom()} ${fontKey()} ${store.formattedTools()} ${p.state?.status} ${p.state?.session} ${p.state?.legs?.length} ${p.open.rev} ${p.mark?.hit ?? ""} ${this.found?.hit ?? ""} ${pictures()}`;
     if (p.past && o.body.length) o.body.at(-1).last = false;
     for (const w of [...o.older, ...o.body]) if (w.near !== "-") w.look = `${all} ${w.x.final} ${w.x.root?.id} ${w.x.first || w.x.final ? w.x.root?.rest.length : ""} ${w.last} ${w.next?.id} ${w.next?.turn} ${w.x.live} ${w.x.after} ${w.x.live || w.x.back ? p.ticks : 0} ${w.side}`;
     return o;

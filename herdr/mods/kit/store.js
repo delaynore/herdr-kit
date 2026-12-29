@@ -28,6 +28,8 @@ export const look = () => {
   // With no list of threads beside them, they have to be under their projects.
   return l.list === "projects" && l.under === "none" ? { ...l, under: "threads" } : l;
 };
+export const formattedTools = () => shared("kit.formattedTools") === true;
+export const setFormattedTools = value => setShared("kit.formattedTools", value);
 export const setLook = l => setShared(LOOKED, { ...saved(), ...l, v: 2 });
 /** The share of the sidebar its upper part takes at most. */
 export const share = () => shared(SHARE) ?? 0.5;

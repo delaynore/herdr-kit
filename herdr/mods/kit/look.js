@@ -48,11 +48,11 @@ const MIN = 0.85, MAX = 1.3, STEP = 0.05;
 export class Look {
   constructor(cx) { this.focus = cx.focus_handle(); this.focus.focus(); this.tab = known().tab ?? "list"; known().tab = null; this.speech = null; this.trouble = null; if (this.tab === "speech") this.speak(cx); }
   render(t) {
-    const tabs = h_flex().flex_none().gap(2).px(10).pt(9).children([["list", T("List")], ["fonts", T("Fonts")], ["speech", T("Language")]].map(([id, name]) => h_flex().id(`kit-look-tab-${id}`).h(26).px(10).items_center().rounded(7).cursor_pointer().font_medium()
+    const tabs = h_flex().flex_none().gap(2).px(10).pt(9).children([["list", T("List")], ["chat", T("Chat")], ["fonts", T("Fonts")], ["speech", T("Language")]].map(([id, name]) => h_flex().id(`kit-look-tab-${id}`).h(26).px(10).items_center().rounded(7).cursor_pointer().font_medium()
       .text_color(this.tab === id ? t.foreground : t.dim).when(this.tab === id, el => el.bg(t.selected)).hover(s => s.text_color(t.foreground)).on_click((_e, cx) => { this.tab = id; if (id === "speech" && !this.speech) this.speak(cx); cx.notify(); }).child(name)))
       .child(div().flex_1()).child(h_flex().id("kit-look-keys").h(26).px(8).items_center().rounded(7).cursor_pointer().text_color(t.dim).hover(s => s.text_color(t.foreground)).tooltip(tip(T("Keyboard shortcuts"), "keys")).on_click(() => { store.dismiss(); store.openKeys(); }).child(T("Keys")));
     return v_flex().id("kit-look").track_focus(this.focus).w_full().when(Boolean(props()?.tall), el => el.max_h(props().tall)).rounded(8).bg(t.popover).text_size(12.5).text_color(t.foreground)
-      .on_key_down((e, cx) => { if (e.key === "escape") { store.dismiss(); cx.stop_propagation(); } }).child(tabs).child(this.tab === "fonts" ? this.fonts(t) : this.tab === "speech" ? this.languages(t) : this.list(t));
+      .on_key_down((e, cx) => { if (e.key === "escape") { store.dismiss(); cx.stop_propagation(); } }).child(tabs).child(this.tab === "chat" ? this.chat(t) : this.tab === "fonts" ? this.fonts(t) : this.tab === "speech" ? this.languages(t) : this.list(t));
   }
   area(id) { return v_flex().id(id).w_full().min_h(0).px(12).pt(9).pb(8).overflow_y_scrollbar().mode("always"); }
 
@@ -74,6 +74,13 @@ export class Look {
   }
 
   /** Every typeface is shown in itself. */
+  chat(t) {
+    return this.area("kit-look-chat").child(div().pb(5).text_color(t.dim).child(T("Tool calls")))
+      .children([[false, T("Standard")], [true, T("Formatted")]].map(([value, name]) =>
+        h_flex().id("kit-tools-" + value).h(32).px(9).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
+          .when(store.formattedTools() === value, el => el.bg(t.selected))
+          .on_click((_e, cx) => { store.setFormattedTools(value); cx.notify(); }).child(name)));
+  }
   fonts(t) {
     const now = font(), title = text => div().pt(6).pb(3).flex_none().text_size(11.5).text_color(t.dim).child(text);
     const row = (key, [family, name, about], shown = family) => h_flex().id(`kit-font-${key}-${family}`).w_full().h(34).px(9).gap(8).flex_none().items_center().rounded(8).cursor_pointer().hover(s => s.bg(t.hover)).when(now[key] === family, el => el.bg(t.selected))

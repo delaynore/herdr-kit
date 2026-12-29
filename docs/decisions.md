@@ -44,6 +44,8 @@ What the owner chose and why. A new decision goes at the end of its section with
 - **A work summary in the chat** (28.12.2026). Adjacent commands share one row and output scrolls separately. The row says nothing of failed steps, as in Orca: an agent tries, fails and goes on by itself, so a red count only drew the eye. It was there for a few hours, and the owner had it removed the same day, on the phone too. The chat keeps the reading position so a long run of commands leaves the conversation readable.
 - **The window of limits is minimal and modern, and resets are used from it by hand** (28.12.2026), roughly as in Orca: the old table looked dated, and the number of resets was nowhere to be seen. The person presses and confirms; nothing uses a reset by itself.
 
+- 2026-12-29. Tool formatting is a display preference. Keep parameters together so people can read the entire call without changing agent behavior.
+
 ## Threads
 
 All on 24.12.2026.

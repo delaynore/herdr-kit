@@ -23,8 +23,8 @@ export const spinner = (size = 13) => icon("comet", size).spin(1300);
 
 /** Copies, and says so with a tick for a moment. */
 let copied = null;
-export const copyButton = (t, id, label, text, size = 13) => copied === id ? iconButton(t, id, "check", T("Copied"), () => {}, size).text_color(t.done)
-  : iconButton(t, id, "copy", label, (_e, cx) => { cx.write_to_clipboard(text); copied = id; cx.notify(); cx.timer.after(1400, cx => { if (copied === id) copied = null; cx.notify(); }); }, size);
+export const copyButton = (t, id, label, text, size = 13, glyph = "copy") => copied === id ? iconButton(t, id, "check", T("Copied"), () => {}, size).text_color(t.done)
+  : iconButton(t, id, glyph, label, (_e, cx) => { cx.write_to_clipboard(text); copied = id; cx.notify(); cx.timer.after(1400, cx => { if (copied === id) copied = null; cx.notify(); }); }, size);
 
 /** A few views of one thing, one of them on: [{ id, glyph, label, run }]. */
 export const segments = (t, id, now, items) => h_flex().relative().flex_none().p(2).gap(1).rounded(7).bg(t.hover).child(pill(t, id, 2 + 27 * items.findIndex(x => x.id === now), 26, 20, 2, 5)).children(items.map(x => h_flex().id(`${id}-${x.id}`).w(26).h(20).items_center().justify_center().rounded(5).cursor_pointer()
