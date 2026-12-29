@@ -3,7 +3,8 @@ import { Input, InputState, h_flex, v_flex } from "gpui-base";
 import { checking, exec, notify, shared, setShared } from "herdr";
 import { BIN } from "./engine.js";
 import { icon, iconButton, spinner, toggle } from "./ui.js";
-import { updateState, progressSteps } from "./update-state.js";
+import { still } from "./motion.js";
+import { updateState, offerState, progressSteps } from "./update-state.js";
 import { T } from "./lang.js";
 import { openUpdates, dismiss } from "./store.js";
 
@@ -20,7 +21,7 @@ async function request(args) {
   const r = await exec(BIN, ["update", ...args], { timeout: 360000 });
   if (r.code !== 0) throw new Error(message(r.stderr.trim()) || T("Update failed"));
   const s = JSON.parse(r.stdout);
-  const visible = Boolean(s.available && s.skip !== s.available.id && (s.later || 0) * 1000 <= Date.now());
+  const visible = offerState(s) === "available";
   if (shared(badge) !== visible) setShared(badge, visible);
   return s;
 }
@@ -62,23 +63,10 @@ export class Updates {
     this.branch = InputState.new({ placeholder: "main" });
     if (!checking()) this.send(cx, "status");
   }
-  flush() { this.closed = true; }
-  // The CLI reports stages, not bytes. Move a short indicator inside the active stage.
-  pulse(cx, run) {
-    cx.timer.after(this.moving ? 850 : 60, cx => {
-      if (this.closed || !this.busy || this.run !== run) return;
-      this.moving = true;
-      this.right = !this.right;
-      cx.notify();
-      this.pulse(cx, run);
-    });
-  }
   send(cx, ...args) {
     if (this.busy) return;
     this.busy = args[0];
     this.error = this.confirm = this.done = null;
-    this.right = this.moving = false;
-    this.pulse(cx, this.run = {});
     cx.notify();
     cx.spawn(async cx => {
       try {
@@ -118,8 +106,8 @@ export class Updates {
       installing: T("Verifying and installing…"), rollback: T("Restoring previous version…"), set: T("Saving settings…") }[stage] ?? T("Working…");
     const segment = (step, id) => div().flex_1().h(5).rounded(3).overflow_hidden().bg(step === "done" ? t.done : t.selected)
       .when(step === "active", el => el.child(div().id("upd-pulse-" + id).h(5).relative().rounded(3).bg(t.accent)
-        .w(two ? 72 : 144).left(this.right ? (two ? 174 : 356) : 0).transition("left", { duration: 810, easing: "ease-out" })));
-    return v_flex().flex_none().gap(10).child(row(spinner(16), div().font_medium().child(text), gap(), two && muted(t, steps[0] === "done" ? "2 / 2" : "1 / 2")))
+        .w(two ? 72 : 144).when(!still, el => el.loop("left", { from: 0, to: two ? 174 : 356, period: 1600 }))));
+    return v_flex().flex_none().gap(10).child(row(!still && spinner(16), div().font_medium().child(text), gap(), two && muted(t, steps[0] === "done" ? "2 / 2" : "1 / 2")))
       .child(row(...steps.map(segment)));
   }
   render(t) {
@@ -158,13 +146,14 @@ export class Updates {
     return v_flex().flex_1().min_h(0).gap(14).children([
       !this.busy && (!this.error || a) && row(icon(a ? "download" : state === "unchecked" && !this.done ? "reload" : "check", 18).text_color(a ? t.accent : t.done),
         div().font_semibold().text_size(15).child(status), gap(), a && div().min_w(0).truncate().text_color(t.accent).tooltip(a.id).child(build(a.id)),
-        a && !s.pending && !this.confirm && iconButton(t, "upd-check", "reload", T("Check now"), (_e, cx) => check(cx))),
+        a && !this.confirm && iconButton(t, "upd-check", "reload", T("Check now"), (_e, cx) => check(cx))),
       v_flex().flex_none().gap(10).p(13).rounded(9).bg(t.hover).children([
         row(muted(t, T("Installed version")), gap(), div().min_w(0).truncate().tooltip(s.installed).child(short(s.installed))),
         row(muted(t, T("Update channel")), gap(), div().truncate().child(s.channel === "custom" ? s.repo + " · " + s.branch : channel)),
         row(muted(t, T("Last checked")), gap(), div().child(s.checked ? stamp(s.checked) : "—")),
       ]),
       v_flex().id("upd-notes").flex_1().min_h(0).gap(6).overflow_y_scroll().children([
+        s.pending && s.available && s.pending.id !== s.available.id && div().truncate().tooltip(s.available.id).child(T("Update available") + " · " + short(s.available.id)),
         state === "later" && muted(t, T("Remind me on") + "  " + stamp(s.later)),
         a && a.notes && div().font_medium().child(T("Release notes")),
         a && a.notes && div().flex_none().text_color(t.muted).child(a.notes),

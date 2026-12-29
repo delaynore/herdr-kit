@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { updateState, progressSteps } from "../herdr/mods/kit/update-state.js";
+import { updateState, offerState, progressSteps } from "../herdr/mods/kit/update-state.js";
 
 test("an unchecked channel is distinct from a successful check", () => {
   expect(updateState({})).toBe("unchecked");
@@ -12,7 +12,9 @@ test("the queued build takes priority over later checks and hidden offers", () =
   expect(updateState(s, 100000)).toBe("later");
   expect(updateState(s, 200000)).toBe("available");
   expect(updateState({ ...s, skip: "v3" })).toBe("skipped");
-  expect(updateState({ ...s, pending: { id: "v2" } })).toBe("pending");
+  const queued = { ...s, pending: { id: "v2" } };
+  expect(updateState(queued)).toBe("pending");
+  expect(offerState(queued, 200000)).toBe("available");
   expect(updateState({ checked: 1, later: 500 }, 10)).toBe("current");
 });
 
