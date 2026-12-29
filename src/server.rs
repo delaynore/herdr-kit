@@ -233,6 +233,7 @@ async fn handle(app: &Arc<App>, client: &Arc<Client>, mut v: Value) -> Result<Va
         }
         "projects.adopt" => app.projects.adopt(list("paths")).map(|_| Value::Null),
         "projects.set" => app.projects.set(s("path"), v["on"] == true).map(|_| Value::Null),
+        "git.trees" if v["branchOnly"] == true => Ok(json!({"branch": git::current_branch(&root).await?})),
         "git.trees" => git::checkouts(&root).await.context(said!("Couldn't read the branches")),
         "git.new_tree" => Ok(json!({"path": git::new_tree(&root, &trees_dir(), s("title"), v["from"].as_str()).await?})),
         "text" => attach::text(s("text")).context(said!("Couldn't save the pasted text")),

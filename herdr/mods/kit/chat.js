@@ -34,6 +34,7 @@ import { Picker } from "./picker.js";
 import { FADE, GLIDE, MOVE, Motion, pill } from "./motion.js";
 import { changes, drop, output, Turn } from "./turn.js";
 import { icon, iconButton, line, linked, mark, pictures, relinked, shown, programIcon, spinner } from "./ui.js";
+import { refreshBranch } from "./branch.js";
 import { folderOf, startOf, there, where } from "./where.js";
 import { going, tray } from "./work.js";
 
@@ -248,7 +249,9 @@ export class Chat {
       } catch { /* The panel reads it itself and says what is wrong. */ }
     });
   }
-  branch(p) { return this.engine.call("git.trees", { root: p.cwd }).then(r => { p.branch = r.branch; }, () => {}); }
+  branch(p, force = true) {
+    return refreshBranch(p, this.engine, () => { if (p === this.now) this.cx.notify(); }, force);
+  }
   forget(p) {
     this.pages.delete(p.id); this.pages.set(p.id, p);
     for (const [id, old] of this.pages) {
@@ -283,7 +286,7 @@ export class Chat {
         if (this.at && this.at !== "new" && !this.chats.list.some(c => c.id === this.at)) this.want = null;
         else if (this.now && this.at !== "new") this.engine.call("chat.open", { chat: this.at, limit: PAGE }).catch(e => { this.failed = e; });
         // The question about it may have gone with the old link.
-        if (this.now && this.at !== "new" && this.now.branch === undefined) this.branch(this.now);
+        if (this.now && this.at !== "new") this.branch(this.now);
       }
       return this.ofKids() || back || this.at === "new" && shown;
     } else if (topic.startsWith("chat:")) {
@@ -560,6 +563,7 @@ export class Chat {
     if (this.stale) { this.stale = false; cx.notify(); }
     const p = this.now;
     if (!p || window()?.visible === false || !store.chatShown()) return;
+    if (this.at !== "new") this.branch(p, false);
     // Each of them ends by a timer, and a call that was cut takes the timers it asked for with it.
     for (const k of ["framing", "paging", "checking"]) if (p[k] && Date.now() - p[k].at > STUCK) p[k] = null;
     // The call that lost a view may have been cut short before it asked for a drawing.
