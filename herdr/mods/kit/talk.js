@@ -232,6 +232,16 @@ export function flags(agent, { model, effort, speed, mode } = {}) {
   return [...(model ? ["-m", model] : []), ...(effort ? ["-c", `model_reasoning_effort="${effort}"`] : []), ...(speed ? ["-c", `service_tier="${speed}"`] : []), ...(mode ? ["-a", approval, "-s", sandbox] : [])];
 }
 
+/** An HTTP error page can end mid-tag. Only shorten diagnostics, never the conversation itself. */
+export function notice(text) {
+  const match = /\b(?:unexpected status|HTTP)\s+([45]\d{2}\b[^:<\r\n]*):\s*<(?:!doctype\s+html|html|head|body)\b/i.exec(text);
+  if (!match) return text;
+  const status = match[1].trim();
+  if (text.startsWith("Falling back from WebSockets to HTTPS transport. "))
+    return T`WebSocket connection failed (HTTP ${status}). Switching to HTTPS.`;
+  return text.slice(0, text.indexOf(":", match.index)).trimEnd();
+}
+
 export const GONE = T("The engine is restarting"), EARLY = T("The engine isn't ready yet");
 /** What went wrong, for a person: { text, why }. The engine tells which words are its own (`said`); what others say is for programmers, so it's only the detail. */
 export function wrong(e, text = T("It didn't work")) {

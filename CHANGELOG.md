@@ -11,6 +11,8 @@ What changes for the people who use herdr-kit. The format is [Keep a Changelog](
 
 ## [Unreleased]
 
+- Chat shows the HTTP status and the switch to HTTPS without displaying the server’s HTML error page.
+
 ## [0.25.0] - 2026-12-29
 
 ### Added

@@ -1,5 +1,6 @@
 // Russian, by the English text in the code. Forms for 1, 2 and 5 are divided by "|"; "##" tells apart meanings that Russian says differently.
 export default {
+  "WebSocket connection failed (HTTP {0}). Switching to HTTPS.": "Не удалось подключиться по WebSocket (HTTP {0}). Переходим на HTTPS.",
   "Working directory": "Папка запуска",
   "Chat folder": "Папка чата",
   "Copy raw": "Скопировать оригинал",

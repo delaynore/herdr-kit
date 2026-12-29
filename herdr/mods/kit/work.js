@@ -7,7 +7,7 @@ import { day, T, Tn } from "./lang.js";
 import { only } from "./model.js";
 import { prose } from "./prose.js";
 import { nameOf } from "./agents.js";
-import { ago, behind, letter, opening, stuck } from "./talk.js";
+import { ago, behind, letter, notice, opening, stuck } from "./talk.js";
 import { formattedTools } from "./store.js";
 import { formatTool } from "./tool-format.js";
 import { toolCopies, icon, iconButton, line, mark, programIcon, spinner, tone } from "./ui.js";
@@ -125,10 +125,11 @@ const waiting = (t, q, n, act, to, l = letter(q.text)) => row(t, `kit-queue-${q.
 
 /** An error, in words a person can act on. `act`: { again, terminal, swap }: again with the same agent, or with the other one, { name, run } */
 export function trouble(t, p, i, last, act) {
+  const text = notice(i.text);
   const idle = p.state?.status === "idle", back = i.until ? new Date(i.until) : null, two = n => String(n).padStart(2, "0"), clock = back && `${two(back.getHours())}:${two(back.getMinutes())}`;
   const when = back && i.until > Date.now() ? ` ${back.toDateString() === new Date().toDateString() ? T`It resets at ${clock}.` : T`It resets on ${day(back)} at ${clock}.`}` : "";
   const button = (id, label, run) => h_flex().id(id).h(27).px(11).flex_none().items_center().rounded(8).bg(t.hover).cursor_pointer().text_size(12.5).hover(s => s.bg(t.selected)).on_click((_e, cx) => { run(cx); cx.notify(); }).child(label);
   return h_flex().w_full().pl(13).pr(8).py(7).gap(10).items_center().rounded(11).border_1().border_color(t.border).font_family(face())
-    .child(mark(t, "failed")).child(div().flex_1().min_w(0).py(4).line_height("19px").child(`${i.text}${when && !/[.!?]$/.test(i.text) ? "." : ""}${when}`))
+    .child(mark(t, "failed")).child(div().flex_1().min_w(0).py(4).line_height("19px").child(`${text}${when && !/[.!?]$/.test(text) ? "." : ""}${when}`))
     .children(!last || !idle ? [] : [...(i.why === "limit" ? [iconButton(t, "kit-limit-handoff", "handoff", T("Continue in a new session"), () => act.handoff())] : []), ...(act.swap ? [button("kit-swap", T`Continue with ${act.swap.name}`, act.swap.run)] : []), i.why === "login" ? button("kit-login", T("Log in"), act.terminal) : button("kit-again", act.fresh ? T("Try again") : T("Continue"), act.again)]);
 }

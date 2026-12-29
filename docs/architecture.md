@@ -142,6 +142,8 @@ The installed Chrome, Edge, Brave or Chromium draws local HTML, video and audio 
 
 ## Chat
 
+Desktop chat keeps the HTTP status in warnings and errors but hides the HTML error page. The stored message stays intact.
+
 The desktop opens the last 200 items. The phone opens 120. One `chat.history` request at a time reads a page before, after or around a message ID, or from the very beginning. Reading a page leaves the live subscription intact. A distant search result gets its own window until it meets the live tail. For a journal partly on disk the engine caches nearby records for 90 seconds, with a budget of roughly 8 MiB shared across chats.
 
 A snapshot with `paged` announces support for `chat.history`. While an older engine finishes running work, the desktop can still ask it for progressively longer snapshots. The phone needs support at both ends, so the connector adds `pages` when it can relay that request. Each client stops retrying automatically if the first message stays the same.
